@@ -11,6 +11,8 @@ from pathlib import Path
 APP = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Spotify Downloader"
 NAME = "Spotify.Downloader.Windows.exe"
 LINK = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Spotify Downloader.lnk"
+DESKTOP = Path(subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
+                              capture_output=True, text=True, check=True).stdout.strip()) / "Spotify Downloader.lnk"
 user32 = ctypes.windll.user32
 
 # Runs inside the installed app's own Python, with GitHub and the key replaced.
@@ -74,7 +76,8 @@ def version():
 
 subprocess.run([Path("dist") / NAME, "/VERYSILENT", "/SUPPRESSMSGBOXES"], check=True, timeout=300)
 until(window, "the installed app opens")
-assert LINK.exists()
+assert LINK.exists() and DESKTOP.exists()
+print("OK: shortcuts in the Start menu and on the desktop")
 time.sleep(8)
 picture("window")
 first = window()
@@ -89,8 +92,11 @@ shown = subprocess.run([APP / "pythonw.exe", "-m", "spotify_downloader", "--chec
 print("OK: yt-dlp", shown.strip())
 
 assert version() != "9.0"
+DESKTOP.unlink()
 subprocess.run([APP / "python.exe", "-c", UPDATE, Path("newer") / NAME], env=env, check=True, timeout=180)
 until(lambda: version() == "9.0" and window(), "it updates itself and opens again", 180)
+assert LINK.exists() and not DESKTOP.exists()
+print("OK: a deleted desktop shortcut stays deleted")
 time.sleep(8)
 picture("updated")
 close()

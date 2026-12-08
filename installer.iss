@@ -41,6 +41,7 @@ Type: filesandordirs; Name: "{app}\lib"
 
 [Icons]
 Name: "{userprograms}\Spotify Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"
+Name: "{userdesktop}\Spotify Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"; Check: WantsDesktopShortcut
 
 [Run]
 Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; Description: "Open Spotify Downloader"; Flags: postinstall nowait skipifsilent
@@ -49,6 +50,12 @@ Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; Flags: nowait; Ch
 [Code]
 function OpenProcess(Access: LongWord; Inherit: LongBool; Id: LongWord): THandle; external 'OpenProcess@kernel32.dll stdcall';
 function WaitForSingleObject(Handle: THandle; Milliseconds: LongWord): LongWord; external 'WaitForSingleObject@kernel32.dll stdcall';
+
+// Updating doesn't bring back a desktop shortcut the user has deleted.
+function WantsDesktopShortcut: Boolean;
+begin
+  Result := (ExpandConstant('{param:WAITFOR|}') = '') or FileExists(ExpandConstant('{userdesktop}\Spotify Downloader.lnk'));
+end;
 
 // An update starts while the app is still closing.
 function InitializeSetup: Boolean;
