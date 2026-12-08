@@ -92,6 +92,23 @@ class Library:
             self._save()
             return target
 
+    def write_playlist(self, name: str, songs: list[tuple[Track, Path]], partial: bool) -> None:
+        """Save the order of the songs for other players. A partial list keeps the older entries it doesn't show."""
+        target = self.folder / f"{folder_name(name)}.m3u8"
+        start = "#EXTM3U\n# Made by Spotify Downloader\n"
+        old = target.read_text("utf-8", "replace") if target.exists() else start
+        if not old.startswith(start):  # the user's own file
+            return
+        entries = {}
+        for t, path in songs:
+            file = "./" * path.name.startswith("#") + path.name  # a line starting with # is a comment
+            entries[file] = " ".join(f"#EXTINF:{round(t.duration) or -1},{t.artist} - {t.title}".split())
+        if partial:
+            lines = old.removeprefix(start).splitlines()
+            entries |= {file: info for info, file in zip(lines[::2], lines[1::2])
+                        if file not in entries and (self.folder / file).exists()}
+        target.write_text(start + "".join(f"{info}\n{file}\n" for file, info in entries.items()), "utf-8")
+
     def in_music(self, track: Track, fmt: str) -> bool:
         return bool(self._entries.get(f"{track.id}:{fmt}", {}).get("music"))
 

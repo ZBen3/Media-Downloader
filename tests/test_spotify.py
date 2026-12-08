@@ -1,4 +1,4 @@
-"""Reading Spotify's public pages. There is no login."""
+"""Reading Spotify's public pages, without a login."""
 
 import json
 from types import SimpleNamespace
@@ -65,7 +65,9 @@ def test_long_playlist_says_what_is_missing(site):
     site.count = 743
     c = spotify.load("playlist", "p")
     assert c.skipped == 0
-    assert "first 100" in c.notice and "743" in c.notice and ".csv" in c.notice
+    assert "first 100" in c.notice and "743" in c.notice and "log in to Spotify" in c.notice
+    # Logged in, but Spotify only shares this one on its page.
+    assert ".csv" in spotify.load("playlist", "p", logged_in=True).notice
 
 
 def test_long_playlist_without_a_count(site):
@@ -95,12 +97,6 @@ def test_album_comes_from_the_match_when_spotify_gives_none(tmp_path, offline, m
     monkeypatch.setattr(engine_mod.audio, "tag", lambda file, track, *a: seen.append(track.album))
     finish(make(tmp_path, "One"))
     assert seen == ["LP"]
-
-
-def test_login_kept_by_older_versions_is_deleted():
-    (settings.DATA_DIR / "token.json").write_text("{}")
-    settings.Settings.load()
-    assert not (settings.DATA_DIR / "token.json").exists()
 
 
 def test_playlist_without_a_name(site):

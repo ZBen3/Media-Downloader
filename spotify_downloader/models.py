@@ -27,7 +27,7 @@ class Track:
 @dataclass
 class Collection:
     name: str
-    kind: str  # playlist | album | track | search | file | link
+    kind: str  # playlist | album | track | liked | search | file | link
     tracks: list[Track]
     cover: str = ""
     skipped: int = 0  # podcast episodes, removed songs, repeats

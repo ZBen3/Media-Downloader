@@ -35,6 +35,7 @@ class Settings:
     apple_music: bool = False
     cookies: str = ""
     theme: str = "auto"
+    update_ytdlp: bool = True
 
     def update(self, values: dict) -> None:
         """Apply known keys, ignoring anything invalid."""
@@ -59,7 +60,6 @@ class Settings:
     def load(cls) -> "Settings":
         s = cls()
         try:
-            (DATA_DIR / "token.json").unlink(missing_ok=True)  # the Spotify login of versions before 1.5
             data = json.loads((DATA_DIR / "settings.json").read_text("utf-8"))
             if isinstance(data, dict):
                 s.update(data)
@@ -73,10 +73,11 @@ class Settings:
 
 def load_playlists() -> dict[str, dict]:
     """Playlists to check for new songs, by link. Each keeps the folder and format
-    it was saved with, and the songs the user left out."""
+    it was saved with, the songs the user left out, and the songs it had last time."""
     try:
         data = json.loads((DATA_DIR / "playlists.json").read_text("utf-8"))
         return {link: {"name": str(p["name"]), "folder": str(p["folder"]), "skip": list(p["skip"]),
+                       "seen": list(p.get("seen", [])),  # not in lists saved before 1.6
                        "format": p["format"] if p["format"] in FORMATS else Settings.format}
                 for link, p in data.items()}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):

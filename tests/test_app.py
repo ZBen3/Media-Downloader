@@ -60,6 +60,7 @@ def test_explicit_version_wins_over_clean():
 # --- Links ---
 
 @pytest.mark.parametrize("text, expected", [
+    ("https://open.spotify.com/collection/tracks", ("liked", "")),
     ("https://open.spotify.com/playlist/37i9dQZF1DX?si=abc", ("playlist", "37i9dQZF1DX")),
     ("https://open.spotify.com/intl-de/album/4aawyAB9vmq", ("album", "4aawyAB9vmq")),
     ("open.spotify.com/track/11dFghVXANM", ("track", "11dFghVXANM")),
@@ -74,8 +75,6 @@ def test_parse_link(text, expected):
 def test_unsupported_spotify_link():
     with pytest.raises(spotify.SpotifyError):
         spotify.parse_link("https://open.spotify.com/artist/abc")
-    with pytest.raises(spotify.SpotifyError, match=".csv"):
-        spotify.parse_link("https://open.spotify.com/collection/tracks")
 
 
 # --- Files ---

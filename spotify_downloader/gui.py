@@ -11,7 +11,7 @@ from pathlib import Path
 
 import webview
 
-from . import __version__, spotify, updates
+from . import __version__, account, downloader, spotify, updates
 from .engine import Engine
 from .load import load
 from .settings import Settings, load_playlists, save_playlists
@@ -27,9 +27,11 @@ class Api:
         self._engine: Engine | None = None
         self._generation = 0  # goes up whenever a different list is shown
         self._playlists = load_playlists()
-        self._loading = self._updating = False
-        self._error = self._report = self._step = self._update = ""
-        self._cancel_load = threading.Event()
+        self._loading = self._login = self._updating = False
+        self._login_error = self._error = self._report = self._step = self._update = ""
+        self._ask: str | None = None  # set when a login would help: the link to open after it, if any
+        self._cancel_load, self._cancel_login = threading.Event(), threading.Event()
+        self._login_port = threading.Lock()  # only one login can listen for the browser
         self._lock = threading.Lock()
 
     # --- State ---
@@ -43,6 +45,8 @@ class Api:
             e, new = self._engine, generation != self._generation
             out = {"generation": self._generation, "loading": self._loading,
                    "error": self._error, "step": self._step, "update": self._update,
+                   "account": account.logged_in(), "login": self._login, "login_error": self._login_error,
+                   "ask_login": self._ask is not None and not account.logged_in(),
                    "running": self._updating, "notice": self._report,
                    "playlists": [{"link": link, "name": p["name"]} for link, p in self._playlists.items()]}
         if e:
@@ -74,6 +78,7 @@ class Api:
             if self._busy():
                 return
             self._loading, self._error, self._report, self._step = True, "", "", ""
+            self._ask, self._login_error = None, ""
             self._cancel_load = threading.Event()
         threading.Thread(target=self._load, args=(text, self._cancel_load), daemon=True).start()
 
@@ -101,6 +106,8 @@ class Api:
                     self._remember([])
             self._loading = False
             self._error = str(error or "")
+            if isinstance(error, spotify.NeedsLogin) or engine and engine.collection.notice:
+                self._ask = text
 
     def cancel_open(self) -> None:
         with self._lock:
@@ -120,7 +127,7 @@ class Api:
         # Taking a few songs from a long playlist isn't asking for the rest of it.
         if e.collection.link and len(left_out) <= len(e.states) / 2:
             self._playlists[e.collection.link] = {"name": e.collection.name, "folder": e.settings.folder,
-                                                  "format": e.settings.format, "skip": left_out}
+                                                  "format": e.settings.format, "skip": left_out, "seen": list(e.states)}
             self._save_playlists()
 
     def _save_playlists(self) -> None:
@@ -134,12 +141,31 @@ class Api:
             self._playlists.pop(link, None)
             self._save_playlists()
 
+    def _open_saved(self, link: str, p: dict, cancel: threading.Event) -> tuple[Engine | None, Exception | None, list[str]]:
+        """A saved playlist, why it can't be read, and the songs still to get."""
+        engine, error = self._read(link, cancel, replace(self._settings, folder=p["folder"], format=p["format"]), p["name"])
+        return engine, error, [i for i, s in engine.states.items() if s.status != "saved" and i not in p["skip"]] if engine else []
+
+    def _check_playlists(self) -> None:
+        """At launch, say which saved playlists have new songs. Stops as soon as the user does something."""
+        found = []
+        for link, p in list(self._playlists.items()):
+            if self._busy() or self._engine:
+                return
+            new = set(self._open_saved(link, p, threading.Event())[2]) - set(p["seen"])
+            if new:
+                found.append(f"{len(new)} in {p['name']}")
+        with self._lock:
+            if found and not (self._busy() or self._engine or self._error or self._report):
+                self._report = f"New songs: {', '.join(found)}."
+
     def update_all(self) -> None:
         """Download what's new in every saved playlist, one playlist at a time."""
         with self._lock:
             if self._busy() or not self._playlists:
                 return
             self._updating, self._error, self._report = True, "", ""
+            self._ask, self._login_error = None, ""
             self._cancel_load = threading.Event()
         threading.Thread(target=self._update_all, args=(self._cancel_load, list(self._playlists.items())), daemon=True).start()
 
@@ -150,8 +176,7 @@ class Api:
                 if cancel.is_set():
                     return
                 self._loading, self._step = True, f"Checking {p['name']} ({n} of {len(playlists)})…"
-            engine, error = self._read(link, cancel, replace(self._settings, folder=p["folder"], format=p["format"]), p["name"])
-            ids = [i for i, s in engine.states.items() if s.status != "saved" and i not in p["skip"]] if engine else []
+            engine, error, ids = self._open_saved(link, p, cancel)
             with self._lock:
                 if cancel.is_set():
                     return
@@ -164,6 +189,8 @@ class Api:
                 notes.append(f"Couldn't check {p['name']}: {error}")
             elif engine.collection.notice:  # new songs may be in the part that can't be read
                 notes.append(f"{p['name']}: {engine.collection.notice}")
+            if isinstance(error, spotify.NeedsLogin) or engine and engine.collection.notice:
+                self._ask = ""
             if ids:
                 engine.wait()
                 done = [engine.states[i].status for i in ids]
@@ -174,6 +201,9 @@ class Api:
                     notes.append(f"{p['name']}: {engine.notice}")
                 if engine.cancelled:  # blocked: the next playlist would be too
                     break
+                with self._lock:
+                    p["seen"] = list(engine.states)
+                    self._save_playlists()
         with self._lock:
             if cancel.is_set():
                 return
@@ -183,12 +213,51 @@ class Api:
                 e.prepare(s)  # what's shown has to match the settings shown below it
             self._report = " ".join([f"{new} new song{'s' * (new != 1)} saved." if new else "No new songs.", *notes])
 
+    # --- Spotify account ---
+
+    def log_in(self) -> None:
+        with self._lock:
+            if self._login:
+                return
+            self._login, self._login_error = True, ""
+            self._cancel_login = threading.Event()
+        threading.Thread(target=self._log_in, args=(self._cancel_login,), daemon=True).start()
+
+    def _log_in(self, cancel: threading.Event) -> None:
+        error = ""
+        with self._login_port:
+            try:
+                account.log_in(cancel.is_set)
+            except spotify.SpotifyError as e:
+                error = str(e)
+            except Exception as e:
+                log.exception("could not log in")
+                error = f"Something went wrong: {e}"[:300]
+        with self._lock:
+            if cancel.is_set():
+                return
+            self._login, self._login_error = False, error
+            link = self._ask
+            if link is not None and not error:  # the message about logging in no longer applies
+                self._ask, self._error, self._report = None, "", ""
+        if link and not error:
+            self.open(link)
+
+    def cancel_log_in(self) -> None:
+        with self._lock:
+            self._cancel_login.set()
+            self._login = False
+
+    def log_out(self) -> None:
+        account.log_out()
+
     # --- Downloading ---
 
     def download(self, ids: list[str]) -> None:
         with self._lock:
             if self._engine and not self._busy():  # a loading list would replace this one
-                self._error = self._report = ""
+                self._error = self._report = self._login_error = ""
+                self._ask = None
                 self._engine.prepare(self._settings)
                 self._remember(ids)
                 self._engine.start(ids)
@@ -207,7 +276,8 @@ class Api:
     def choose(self, id: str, index: int) -> None:
         with self._lock:
             if not self._busy():
-                self._error = self._report = ""
+                self._error = self._report = self._login_error = ""
+                self._ask = None
                 self._engine.choose(id, index)
 
     def listen(self, id: str, index: int) -> None:
@@ -278,7 +348,8 @@ def run() -> None:
     logging.basicConfig(level=logging.WARNING)
     threading.Thread(target=_eject_installer, daemon=True).start()
     api = Api()
-    threading.Thread(target=api._check_for_update, daemon=True).start()
+    for job in (api._check_for_update, api._check_playlists, downloader.update):
+        threading.Thread(target=job, daemon=True).start()
     show_theme(api._settings.theme)
     html = (resources("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
     api._window = webview.create_window("Spotify Downloader", html=html, js_api=api,

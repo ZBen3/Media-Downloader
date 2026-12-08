@@ -99,3 +99,15 @@ def test_version_is_shown_in_settings(page):
 def test_new_version_is_offered_once(page):
     assert "Version 9.9 is available." in page["plain"]["newer"]
     assert page["newer"] == {"opened": 1, "still_shown": False}
+
+
+def test_login_button(page):
+    assert page["login"] == ["Log in", 1, "Log out"]
+
+
+def test_login_button_next_to_the_message(page):
+    assert page["ask"] == [False, True, 1]
+
+
+def test_login_button_on_the_start_screen_goes_away_after_login(page):
+    assert page["start_login"] == [False, 1, True]

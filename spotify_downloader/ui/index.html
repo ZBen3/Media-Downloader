@@ -140,14 +140,14 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
   <button id="settingsBtn" type="button">Settings</button>
 </form>
 
-<div id="note" role="status" hidden><span></span><button class="plain" type="button">Dismiss</button></div>
+<div id="note" role="status" hidden><span></span><button id="ask" type="button" hidden>Log in</button><button class="plain" type="button">Dismiss</button></div>
 
 <div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Download</button></div>
 
 <main id="empty">
   <h1>Paste a Spotify link to start</h1>
-  <p>Public playlists, albums and single songs all work, with no login. So do YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
-  <div><button id="paste" class="primary">Paste link</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
+  <p>Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs. You can also open YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
+  <div><button id="paste" class="primary">Paste link</button><button id="startLogin" hidden>Log in to Spotify</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
 </main>
 
 <main id="list" hidden>
@@ -206,8 +206,10 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
     <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
   <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
   <label class="field"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
+  <label class="field"><span>Keep downloads working<small>Gets newer versions of yt-dlp, which does the downloading, from pypi.org. They're used the next time you open the app.</small></span><input id="update_ytdlp" type="checkbox"></label>
   <div class="field"><div>Cookies file<small id="cookieText" class="clip"></small></div>
     <div class="act"><button id="cookieClear">Remove</button><button id="cookiePick">Choose…</button></div></div>
+  <div class="field"><div>Spotify account<small id="accountText" role="status"></small></div><button id="login">Log in</button></div>
   <footer><span id="version" class="dim"></span><button class="primary" data-close>Done</button></footer>
 </dialog>
 
@@ -332,10 +334,26 @@ function summary() {
 
 function showSettings() {
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
-  for (const k of ["lyrics", "apple_music"]) $(k).checked = settings[k];
+  for (const k of ["lyrics", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
   $("cookieText").textContent = settings.cookies ? short(settings.cookies) : "Only needed if YouTube refuses downloads or a song is age-restricted.";
   $("cookieClear").hidden = !settings.cookies;
+}
+
+const LOGIN = "Log in with your own account in the browser window that just opened. Spotify will show the name Exportify, whose login this app uses.";
+function showAccount(r) {
+  $("startLogin").hidden = r.account || r.login;
+  $("ask").hidden = r.loading || !(r.login || r.ask_login);
+  const ask = r.login ? "Cancel" : "Log in";
+  if ($("ask").textContent !== ask) $("ask").textContent = ask; // a screen reader would repeat it
+  $("ask").onclick = () => { dismissed = ""; r.login ? api.cancel_log_in() : api.log_in(); };
+  const text = r.login ? LOGIN
+    : r.account ? "Logged in. Long playlists, private playlists and Liked Songs work."
+    : r.login_error || "Optional. Needed for playlists over 100 songs, private playlists and Liked Songs. Spotify will show the name Exportify, whose login this app uses.";
+  if ($("accountText").textContent === text) return;
+  $("accountText").textContent = text;
+  $("login").textContent = r.login ? "Cancel" : r.account ? "Log out" : "Log in";
+  $("login").onclick = () => r.login ? api.cancel_log_in() : r.account ? api.log_out() : api.log_in();
 }
 
 function showPlaylists(lists) {
@@ -364,8 +382,10 @@ async function tick() {
   for (const b of [$("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
   for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
   if (r.update && !later && $("newer").hidden) { $("newer").firstChild.textContent = `Version ${r.update} is available.`; $("newer").hidden = false; }
+  showAccount(r);
   if (r.loading) note(r.step || "Loading songs…");
-  else note(r.error || r.notice || "", !!r.error);
+  else if (r.login) note(LOGIN);
+  else note(r.login_error || r.error || r.notice || "", !!(r.login_error || r.error));
 
   if (r.collection) {
     const c = r.collection;
@@ -420,6 +440,7 @@ function wire() {
   $("bar").onsubmit = e => { e.preventDefault(); info.loading ? api.cancel_open() : load($("query").value); };
   $("query").addEventListener("paste", () => setTimeout(() => { if (/^(https?:\/\/|spotify:)\S+$/.test($("query").value.trim())) load($("query").value); }));
   $("paste").onclick = async () => { const t = await api.paste(); $("query").value = t.trim().split("\n")[0]; /^(https?:\/\/|spotify:)/.test(t.trim()) ? load($("query").value) : $("query").focus(); };
+  $("startLogin").onclick = () => { dismissed = ""; api.log_in(); };
   $("file").onclick = () => { dismissed = ""; api.pick_list(); };
   $("note").lastChild.onclick = () => { dismissed = $("note").firstChild.textContent; note(""); };
   document.querySelectorAll("#newer button").forEach(b => b.onclick = () => { later = true; $("newer").hidden = true; if (b.className === "primary") api.get_update(); });
@@ -433,7 +454,7 @@ function wire() {
   document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
   const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
-  for (const k of ["lyrics", "apple_music"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  for (const k of ["lyrics", "apple_music", "update_ytdlp"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
   $("folder").onclick = () => save(api.pick_folder());
   $("cookiePick").onclick = () => save(api.pick_cookies());
   $("cookieClear").onclick = () => save(api.update({ cookies: "" }));

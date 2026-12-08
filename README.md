@@ -2,13 +2,16 @@
 
 A Mac app that takes a Spotify link, finds each song on YouTube Music, YouTube or SoundCloud, and saves it with the right title, artist, album, cover and lyrics. Only download music you have the right to copy.
 
+![The app downloading an album, with three songs saved and the rest in progress](docs/screenshot.png)
+
 [Download the latest version](../../releases/latest), then follow [INSTALL.md](INSTALL.md). You need a Mac with Apple silicon.
 
-This project isn't connected to Spotify, and it doesn't need a Spotify login.
+This project isn't connected to Spotify. You only need to log in to Spotify for long or private playlists.
 
 ## What you can open
 
-- Public Spotify playlists, albums and songs, including short `spotify.link` addresses. Spotify only shows the first 100 songs of a playlist. For longer ones, private ones and Liked Songs, export a `.csv` with [Exportify](https://exportify.app) and open that
+- Public Spotify playlists, albums and songs, including short `spotify.link` addresses. Without a login, Spotify only shows the first 100 songs of a playlist
+- With your own Spotify account logged in under Settings: playlists of any length, your private playlists and Liked Songs (`https://open.spotify.com/collection/tracks`)
 - YouTube and SoundCloud links. If SoundCloud only offers a 30-second preview, the app looks for the full song elsewhere
 - A song name, to search
 - A `.csv` from Exportify, TuneMyMusic or Chosic, or your own with `name,artist` columns
@@ -18,9 +21,12 @@ This project isn't connected to Spotify, and it doesn't need a Spotify login.
 
 - **Matching:** a result must agree on title, artist and length. Live versions, covers, remixes and sped-up copies are rejected unless that's what you asked for. If nothing is a sure match, the song is marked and you choose.
 - **Opening a playlist again** only downloads what's missing. Files from version 1.0 are recognised.
-- **Get new songs** checks every saved playlist and downloads what's missing. A playlist is saved when you download it, unless you leave out more than half of its songs. Each one keeps its own folder and format, and songs you unticked stay out. Albums and song-list files aren't saved.
+- **Get new songs** checks every saved playlist and downloads what's missing. A playlist is saved when you download it, unless you leave out more than half of its songs. Each one keeps its own folder and format, and songs you unticked stay out. When the app opens, it tells you which of them have new songs, and downloads nothing until you ask. Albums and song-list files aren't saved.
+- **Playlist file:** each playlist or album folder gets an `.m3u8` file, so players such as VLC keep the order.
 - **Apple Music:** with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
-- **Updates:** when it opens, the app asks GitHub for the newest version number and tells you if yours is older. It never installs anything itself.
+- **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your Mac. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.
+- **Updates:** when it opens, the app asks GitHub for the newest version number and tells you if yours is older. It never installs a new version of the app itself.
+- **yt-dlp:** this is the part that does the downloading, and it needs updating whenever YouTube changes. Once a day at most, the app looks on pypi.org for a newer one. It only uses a release that is at least a day old, matches PyPI's checksum and passes a trial start. The new one is used the next time you open the app, and the built-in one stays as a fallback. You can turn this off in Settings under **Keep downloads working**.
 - **Abort** stops everything at once. Finished songs are kept and half-finished ones are removed.
 
 ## Formats
@@ -42,7 +48,7 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 ## Building
 
-`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs Python from python.org. If YouTube downloads stop working, rebuild: that picks up the newest yt-dlp.
+`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs Python from python.org. Each build picks up the newest yt-dlp.
 
 ## Code
 
@@ -50,12 +56,14 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 |---|---|
 | `load.py` | Works out what was pasted |
 | `spotify.py`, `files.py` | Read song lists |
+| `account.py` | The optional Spotify login |
 | `match.py` | Scores search results |
 | `sources.py` | Searches and downloads |
 | `audio.py` | Converts and tags |
 | `library.py` | Remembers which song is which file |
 | `engine.py` | Runs the downloads |
-| `updates.py` | Checks for a newer version |
+| `updates.py` | Checks for a newer version of the app |
+| `downloader.py` | Keeps yt-dlp up to date |
 | `gui.py`, `ui/index.html` | The window |
 
-© 2026 Azure Innovation by Benjamin Zheng. See [LICENSE](LICENSE). The app also contains other people's software, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+© 2026 Azure Innovation by Benjamin Zheng. See [LICENSE](LICENSE). The screenshot shows an album by Kevin MacLeod ([incompetech.com](https://incompetech.com)). The app also contains other people's software, listed in [THIRD_PARTY.md](THIRD_PARTY.md).

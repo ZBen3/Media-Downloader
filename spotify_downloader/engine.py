@@ -120,6 +120,9 @@ class Engine:
             self.folder.mkdir(parents=True, exist_ok=True)
             with ThreadPoolExecutor(self.settings.parallel) as pool:
                 list(pool.map(lambda id: self._job(id, pick), ids))
+            songs = [(t, Path(s.path)) for t in self.collection.tracks if (s := self.states[t.id]).status in ("done", "saved")]
+            if self.collection.own_folder and songs:
+                self.library.write_playlist(self.collection.name, songs, partial=bool(self.collection.notice))
             if self.settings.apple_music and not self._cancel.is_set():
                 self._send_to_music()
         except Exception as e:

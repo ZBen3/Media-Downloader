@@ -22,7 +22,9 @@ class FakeApi:
     """Stands in for gui.Api, with a fixed list and no network."""
     covers = False
     skip = []
-    updated = got = 0
+    updated = got = logins = 0
+    account = False
+    notice = ""
     generation = 1
     running = False
     loading = False
@@ -38,12 +40,16 @@ class FakeApi:
     def update_all(self):
         self.updated += 1
 
+    def log_in(self):
+        self.logins += 1
+        self.account = True
+
     def get_update(self):
         self.got += 1
 
     def poll(self, generation, rev):
-        out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9",
-               "running": self.running, "notice": "", "folder": "/x", "rev": 1, "changes": {},
+        out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9", "account": self.account, "login": False, "login_error": "",
+               "running": self.running, "notice": self.notice, "ask_login": bool(self.notice), "folder": "/x", "rev": 1, "changes": {},
                "step": "", "playlists": [{"link": "a", "name": "Road Trip"}]}
         if generation != self.generation:
             out["changes"] = {i: asdict(s) for i, s in self.states.items()}
@@ -103,6 +109,28 @@ def main():
             window.evaluate_js("document.querySelector('#lists .update').click()")
             time.sleep(0.3)
             out["playlists"] |= {"updated": api.updated, "closed": not window.evaluate_js("document.getElementById('lists').open")}
+            ask = "document.getElementById('ask')?.checkVisibility()"
+            out["ask"] = [window.evaluate_js(ask)]
+            api.notice = "Only 100."
+            time.sleep(0.6)
+            out["ask"] += [window.evaluate_js(ask)]
+            window.evaluate_js("document.getElementById('ask')?.click()")
+            time.sleep(0.6)
+            out["ask"] += [api.logins]
+            api.notice, api.account, api.logins = "", False, 0
+            time.sleep(0.6)
+            start = "document.getElementById('startLogin')?.hidden"
+            out["start_login"] = [window.evaluate_js(start)]
+            window.evaluate_js("document.getElementById('startLogin')?.click()")
+            time.sleep(0.6)
+            out["start_login"] += [api.logins, window.evaluate_js(start)]
+            api.account, api.logins = False, 0
+            time.sleep(0.6)
+            button = "document.getElementById('login')?.textContent"
+            out["login"] = [window.evaluate_js(button)]
+            window.evaluate_js("document.getElementById('login')?.click()")
+            time.sleep(0.6)
+            out["login"] += [api.logins, window.evaluate_js(button)]
             window.evaluate_js("document.querySelector('#newer .primary')?.click()")
             time.sleep(0.6)
             out["newer"] = {"opened": api.got, "still_shown": window.evaluate_js("document.getElementById('newer')?.checkVisibility()")}

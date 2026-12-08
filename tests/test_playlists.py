@@ -55,7 +55,7 @@ def names(api):
 
 
 def saved(tmp_path):
-    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != ".")
+    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != "." and p.suffix != ".m3u8")
 
 
 def test_new_songs_are_fetched_from_every_playlist(api, web, tmp_path):
@@ -188,7 +188,53 @@ def test_damaged_list_file_is_ignored(api):
 
 
 def test_every_form_of_a_link_is_the_same_playlist(monkeypatch):
-    monkeypatch.setattr(spotify, "load", lambda kind, id: Collection("A", kind, [track()]))
+    monkeypatch.setattr(spotify, "load", lambda kind, id, *a: Collection("A", kind, [track()]))
     forms = ("https://open.spotify.com/playlist/abc?si=1", "https://open.spotify.com/intl-de/playlist/abc", "spotify:playlist:abc")
     assert {load.load(f).link for f in forms} == {"https://open.spotify.com/playlist/abc"}
     assert load.load("https://open.spotify.com/album/abc").link == ""  # albums don't change
+
+
+def at_launch(api):
+    api._check_playlists()
+    return api.poll(0, 0)["notice"]
+
+
+def test_new_songs_are_announced_at_launch_but_not_downloaded(api, web, tmp_path):
+    web.update(a=("A", ["One"]), b=("B", ["Two"]), c=("C", ["Six"]))
+    for link in "abc":
+        get(api, link)
+    web.update(a=("A", ["One", "Three"]), b=("B", ["Two", "Four", "Five"]))
+    before = saved(tmp_path)
+    assert at_launch(gui.Api()) == "New songs: 1 in A, 2 in B."
+    assert saved(tmp_path) == before
+
+
+def test_nothing_is_said_at_launch_without_new_songs(api, web):
+    web.update(a=("A", ["One"]), b=("B", ["Two"]))
+    get(api, "a")
+    get(api, "b")
+    web["b"] = sources.SourceError("offline")
+    assert at_launch(gui.Api()) == ""
+
+
+def test_songs_that_could_not_be_found_are_not_announced_as_new(api, web, monkeypatch):
+    web["a"] = ("A", ["One", "Two", "Three"])
+    real = sources.find
+    monkeypatch.setattr(sources, "find", lambda t, *a, **k: [] if t.title in ("Three", "Four") else real(t, *a, **k))
+    get(api, "a")
+    assert at_launch(gui.Api()) == ""
+    web["a"] = ("A", ["One", "Two", "Three", "Four"])
+    again = gui.Api()
+    assert at_launch(again) == "New songs: 1 in A."
+    update(again)
+    assert at_launch(gui.Api()) == ""
+
+
+def test_launch_check_gives_way_to_the_user(api, web):
+    web.update(a=("A", ["One"]), b=("B", ["Two"]))
+    get(api, "a")
+    web["a"] = ("A", ["One", "Three"])
+    again = gui.Api()
+    again.open("b")
+    idle(again)
+    assert at_launch(again) == ""

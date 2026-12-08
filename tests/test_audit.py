@@ -71,7 +71,7 @@ def test_text_in_square_brackets_is_a_search():
 ])
 def test_short_spotify_links(monkeypatch, final, body):
     monkeypatch.setattr(spotify.requests, "get", lambda url, **k: SimpleNamespace(url=final, text=body))
-    monkeypatch.setattr(spotify, "load", lambda kind, id: (kind, id))
+    monkeypatch.setattr(spotify, "load", lambda kind, id, *a: (kind, id))
     assert load.load("https://spotify.link/xyz") == ("track", "abc123")
 
 

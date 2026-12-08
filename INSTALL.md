@@ -29,9 +29,12 @@ On macOS 14 and older you can also right-click the app and choose **Open**.
 2. Paste it into the box at the top. The songs appear in a list.
 3. Untick anything you don't want, then click **Download**.
 
-Playlists have to be public, and Spotify only shows the first 100 songs. For a
-longer or private playlist, or your Liked Songs, save a `.csv` with
-[Exportify](https://exportify.app) and click **Open file…**.
+Without a login, playlists have to be public and you get the first 100 songs.
+For longer or private playlists and your Liked Songs, click **Log in to
+Spotify** on the start screen, or **Log in** in Settings, and log in with your
+own account in the browser. Spotify's page shows the name Exportify, whose login this app uses.
+If the app offered the login because a playlist was cut short, the full one then
+loads by itself.
 
 Playlists you download are remembered. When you've added songs to them, click
 **Get new songs** on the start screen or under **Playlists**.
@@ -51,7 +54,7 @@ playlists are kept.
 Drag **Spotify Downloader** from your Applications folder to the Trash. Your
 music stays where it is.
 
-Your settings and saved playlists are kept in a hidden folder,
+Your settings, saved playlists and Spotify login are kept in a hidden folder,
 `.spotify_downloader`, in your home folder. To remove them too, choose
 **Go → Go to Folder…** in Finder, enter `~/.spotify_downloader`, and move that
 folder to the Trash.
@@ -63,5 +66,12 @@ folder to the Trash.
 **A song fails** → The reason is shown next to it. Click **Choose…** to pick
 another source.
 
+**Downloads suddenly stop working** → YouTube may have changed something. Leave
+**Keep downloads working** turned on in Settings, and quit and reopen the app
+over the next few days. It picks up the fix once there is one.
+
 **YouTube is limiting this connection** → Wait a while, lower **Songs at once**
 in Settings, or add a cookies file there.
+
+**Spotify login doesn't work** → The login uses port 3000 on your Mac. If
+another program is using it, the app says so. Quit that program and try again.

@@ -1,4 +1,4 @@
-"""Read playlists, albums and songs from Spotify's public pages. No login needed."""
+"""Read playlists, albums and songs from Spotify's public pages, without a login."""
 
 import json
 import re
@@ -8,11 +8,16 @@ import requests
 
 from .models import Collection, Track, dedupe, fallback_id
 
+LOG_IN = "To get them all, log in to Spotify."
 EXPORT = "To get them all, export a .csv with Exportify and click Open file."
 
 
 class SpotifyError(Exception):
     """A message fit to show the user."""
+
+
+class NeedsLogin(SpotifyError):
+    """Logging in to Spotify would probably help."""
 
 
 def parse_link(text: str) -> tuple[str, str] | None:
@@ -27,7 +32,7 @@ def parse_link(text: str) -> tuple[str, str] | None:
     if url.hostname not in ("open.spotify.com", "play.spotify.com"):
         return None
     if re.search(r"/collection(?:/tracks)?/?$", url.path):
-        raise SpotifyError(f"Liked Songs are private, so the app can't read them. {EXPORT}")
+        return "liked", ""
     if m := re.search(r"/(playlist|album|track)/([A-Za-z0-9]+)", url.path):
         return m[1], m[2]
     raise SpotifyError("That Spotify link isn't a playlist, album or song.")
@@ -56,7 +61,7 @@ def _entity(kind: str, id: str) -> dict:
     r.encoding = "utf-8"
     props = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', r.text, re.S)[1])["props"]["pageProps"]
     if props.get("status") == 404:
-        raise SpotifyError("Spotify can't find that. If it's a private playlist, make it public and try again.")
+        raise NeedsLogin("Spotify can't find that. If it's your own private playlist, log in to Spotify.")
     return props["state"]["data"]["entity"]
 
 
@@ -76,14 +81,16 @@ def _track(t: dict, artists: list[str], **album) -> Track:
                  title=t["title"], artists=artists, duration=duration, explicit=t.get("isExplicit"), **album)
 
 
-def load(kind: str, id: str) -> Collection:
+def load(kind: str, id: str, logged_in: bool = False) -> Collection:
+    if kind == "liked":
+        raise NeedsLogin("Your Liked Songs are private. To open them, log in to Spotify.")
     try:
-        return _collection(kind, id, _entity(kind, id))
+        return _collection(kind, id, _entity(kind, id), EXPORT if logged_in else LOG_IN)
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise SpotifyError("Spotify changed its pages, so the app can't read them. Look for a new version of the app.") from e
 
 
-def _collection(kind: str, id: str, entity: dict) -> Collection:
+def _collection(kind: str, id: str, entity: dict, advice: str) -> Collection:
     name = entity["name"] or "Playlist"
     images = (entity.get("visualIdentity") or {}).get("image") or []
     cover = max(images, key=lambda i: i.get("maxHeight") or 0)["url"] if images else ""
@@ -104,7 +111,7 @@ def _collection(kind: str, id: str, entity: dict) -> Collection:
     result = Collection(name, kind, tracks, cover, skipped=len(found) - len(tracks))
     # Spotify shows about 100 songs to people who aren't logged in.
     if total > 100 or not total and len(found) >= 98:
-        result.notice = f"Spotify only shows the first {len(found)}{f' of {total:,}' if total else ''} songs. {EXPORT}"
+        result.notice = f"Spotify only shows the first {len(found)}{f' of {total:,}' if total else ''} songs. {advice}"
     else:
         result.skipped = max(total, len(found)) - len(tracks)
     return result
