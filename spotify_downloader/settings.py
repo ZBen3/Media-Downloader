@@ -32,7 +32,7 @@ class Settings:
     folder: str = str(Path.home() / "Downloads")
     parallel: int = 4
     lyrics: bool = True
-    timed_lyrics: bool = True
+    lrc_files: bool = False  # called timed_lyrics in 1.70, which turned it on for everyone
     apple_music: bool = False
     cookies: str = ""
     theme: str = "auto"

@@ -250,7 +250,7 @@ def test_covers(tmp_path, monkeypatch):
 
 
 def test_timed_lyrics_go_next_to_the_song(tmp_path, offline):
-    e = make(tmp_path, "One", "Two", lyrics=False)
+    e = make(tmp_path, "One", "Two", lyrics=False, lrc_files=True)
     e.folder.mkdir()
     (e.folder / "Two - AC_DC.lrc").write_text("my own")
     finish(e)
@@ -259,8 +259,8 @@ def test_timed_lyrics_go_next_to_the_song(tmp_path, offline):
     assert not ID3(e.states["One"].path).getall("USLT")
 
 
-def test_timed_lyrics_can_be_turned_off(tmp_path, offline):
-    finish(make(tmp_path, "One", timed_lyrics=False))
+def test_no_lyrics_files_unless_asked(tmp_path, offline):
+    finish(make(tmp_path, "One"))
     assert not list(tmp_path.rglob("*.lrc"))
 
 

@@ -55,7 +55,7 @@ def names(api):
 
 
 def saved(tmp_path):
-    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != "." and p.suffix not in (".m3u8", ".lrc"))
+    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != "." and p.suffix != ".m3u8")
 
 
 def test_new_songs_are_fetched_from_every_playlist(api, web, tmp_path):

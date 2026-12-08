@@ -395,3 +395,4 @@ def run() -> None:
                                         width=900, height=720, min_size=(620, 440))
     api._window.events.closing += api._closing
     webview.start()
+    os._exit(0)  # a normal exit waits for searches and downloads that are still running

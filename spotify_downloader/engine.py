@@ -212,7 +212,7 @@ class Engine:
             if option.title and track.duration and audio.length(file) < track.duration - 20:
                 raise sources.SourceError("The source only had part of the song.")
             stopped = self._cancel.is_set
-            lyrics, timed = sources.unless_cancelled(stopped, audio.fetch_lyrics, track) if s.lyrics or s.timed_lyrics else ("", "")
+            lyrics, timed = sources.unless_cancelled(stopped, audio.fetch_lyrics, track) if s.lyrics or s.lrc_files else ("", "")
             cover = sources.unless_cancelled(stopped, audio.fetch_cover, track.cover or option.cover)
             audio.tag(file, replace(track, album=track.album or option.album), cover, lyrics if s.lyrics else "")
             if self._cancel.is_set():
@@ -220,7 +220,7 @@ class Engine:
             if self.library.in_music(track, s.format):
                 self.notice = f"The old version is still in Music. Delete it there if you don't want it: {track.title}."
             path = self.library.add(track, s.format, file)
-            if s.timed_lyrics and timed and not (words := path.with_suffix(".lrc")).exists():  # it may be the user's own
+            if s.lrc_files and timed and not (words := path.with_suffix(".lrc")).exists():  # it may be the user's own
                 words.write_text(timed, "utf-8")
         matched = f"{option.title} – {', '.join(option.artists)}" if option.title else ""
         self._set(id, status="done", path=str(path), matched=matched, message="")

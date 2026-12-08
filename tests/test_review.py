@@ -1,7 +1,11 @@
 """One test per problem found in the December 2026 independent review."""
 
+import os
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from test_app import cand, finish, make, offline, tone, track  # noqa: F401 (fixtures)
@@ -245,4 +249,17 @@ def test_previews_are_never_downloaded(tmp_path, monkeypatch, prefer):
 
 
 def test_window_is_told_the_version(api):
-    assert api.init()["version"] == "1.70"
+    assert api.init()["version"] == "1.70.1"
+
+
+def test_closing_the_window_quits_even_while_something_is_running(tmp_path):
+    code = """
+import threading, time
+from unittest.mock import MagicMock
+from spotify_downloader import gui
+gui.updates.newer, gui.downloader.update, gui.show_theme = str, str, str
+gui.webview = MagicMock()  # start() returns once the window is closed
+threading.Thread(target=time.sleep, args=(60,)).start()
+gui.run()
+"""
+    subprocess.run([sys.executable, "-c", code], env=os.environ | {"HOME": str(tmp_path)}, cwd=Path(__file__).parent.parent, check=True, timeout=15)

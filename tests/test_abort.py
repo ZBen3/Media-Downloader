@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from test_app import make, offline, tone, track  # noqa: F401 (fixtures)
 
-from spotify_downloader import audio, sources
+from spotify_downloader import audio, settings, sources
 from spotify_downloader.settings import Settings
 
 
@@ -61,7 +61,12 @@ def test_abort_while_fetching_extras(tmp_path, offline, stuck, monkeypatch, step
 
 
 def test_lyrics_are_on_by_default():
-    assert Settings().lyrics and Settings().timed_lyrics
+    assert Settings().lyrics
+
+
+def test_timed_lyrics_are_off_even_if_version_1_70_saved_them_as_on():
+    (settings.DATA_DIR / "settings.json").write_text('{"timed_lyrics": true}')
+    assert not Settings.load().lrc_files
 
 
 def test_lyrics_wait_when_the_server_is_busy(monkeypatch):
