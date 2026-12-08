@@ -157,3 +157,19 @@ def test_apple_music_is_only_offered_on_a_mac(page):
 @pytest.mark.skipif(MAC, reason="needs Windows")
 def test_paste_reads_the_windows_clipboard(page):
     assert page["paste"] == ["https://open.spotify.com/track/1", ""]
+
+
+def test_acceleration_takes_over_from_songs_at_once(page):
+    assert page["accelerate"] == [[[{"accelerate": True}], True], [[{"accelerate": False}], False]]
+
+
+def test_top_button_fits_what_is_on_screen(page):
+    assert page["top"] == ["Paste", "Search", "Clear"]
+
+
+def test_clear_goes_back_to_the_start_screen(page):
+    label, by_enter, by_click, screen, then, opened, reopened = page["clear"]
+    assert label == "Clear" and not by_enter and by_click
+    assert screen == [False, True, "query"]
+    assert then == "Paste" and opened == ["https://open.spotify.com/track/1"]
+    assert reopened == [True, False, "go"]

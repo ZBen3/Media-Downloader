@@ -19,6 +19,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("-s", "--source", choices=SOURCES, default=saved.source)
     p.add_argument("-o", "--folder", default=saved.folder)
     p.add_argument("-j", "--parallel", type=int, default=saved.parallel)
+    p.add_argument("--accelerate", action="store_true", default=saved.accelerate, help="up to 16 songs at once")
     p.add_argument("--cookies", default=saved.cookies)
     args = vars(p.parse_args(argv))
     link = args.pop("link")
@@ -39,7 +40,7 @@ def main(argv: list[str]) -> int:
     if collection.notice:
         print(collection.notice)
     engine.start(list(engine.tracks))
-    seen, rev = {}, 0
+    seen, rev, told = {}, 0, ""
     try:
         while True:
             finished = engine.wait(0.3)
@@ -52,6 +53,9 @@ def main(argv: list[str]) -> int:
                     print(f"{mark}  {t.title} - {t.artist}  {s['message']}".rstrip())
             if finished:
                 break
+            if engine.notice != told:  # such as a pause
+                told = engine.notice
+                print(told, end="\n" * bool(told), flush=True)
     except KeyboardInterrupt:
         print("Stopping…")
         engine.cancel()

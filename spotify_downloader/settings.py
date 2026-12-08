@@ -31,6 +31,7 @@ class Settings:
     source: str = "auto"
     folder: str = str(Path.home() / "Downloads")
     parallel: int = 4
+    accelerate: bool = False
     lyrics: bool = True
     lrc_files: bool = False  # called timed_lyrics in 1.70, which turned it on for everyone
     apple_music: bool = False

@@ -4,14 +4,17 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 from .audio import EXTENSION
 from .models import Track
 
 INDEX = ".spotify-downloader.json"
+PLAYLIST = "#EXTM3U\n# Made by Spotify Downloader\n"  # how our .m3u8 files start
 
 
 def safe_name(name: str) -> str:
@@ -30,6 +33,22 @@ def folder_name(name: str) -> str:
     return safe_name(re.sub(r'[\x00-\x1f<>:"/\\|?*]+', "_", name))
 
 
+def _hide(path: Path) -> None:
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(str(path), 6)  # hidden and system: many people show files that are only hidden
+    else:
+        with suppress(OSError):  # some USB sticks can't
+            os.chflags(path, stat.UF_HIDDEN)
+
+
+def _write_hidden(path: Path, text: str) -> None:
+    tmp = path.with_name(path.name + ".tmp")  # Windows can replace a hidden file, but not write to it
+    tmp.write_text(text, "utf-8")
+    os.replace(tmp, path)
+    _hide(path)
+
+
 class Library:
     def __init__(self, folder: Path):
         self.folder = folder
@@ -43,14 +62,14 @@ class Library:
                     self._entries[key] = entry
         except (OSError, ValueError, AttributeError, TypeError):
             pass
+        if (folder / INDEX).exists():  # versions before 1.80 didn't hide everything
+            for path in (folder / INDEX, *folder.glob("*.m3u8")):
+                with suppress(OSError):
+                    if path.name == INDEX or path.read_text("utf-8", "replace").startswith(PLAYLIST):
+                        _hide(path)
 
     def _save(self) -> None:
-        tmp = self.folder / (INDEX + ".tmp")
-        tmp.write_text(json.dumps(self._entries, ensure_ascii=False, indent=1), "utf-8")
-        os.replace(tmp, self.folder / INDEX)
-        if sys.platform == "win32":  # a dot doesn't hide a file there
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(str(self.folder / INDEX), 2)
+        _write_hidden(self.folder / INDEX, json.dumps(self._entries, ensure_ascii=False, indent=1))
 
     def find(self, track: Track, fmt: str) -> Path | None:
         """The file already saved for this song, including ones from version 1."""
@@ -103,19 +122,18 @@ class Library:
     def write_playlist(self, name: str, songs: list[tuple[Track, Path]], partial: bool) -> None:
         """Save the order of the songs for other players. A partial list keeps the older entries it doesn't show."""
         target = self.folder / f"{folder_name(name)}.m3u8"
-        start = "#EXTM3U\n# Made by Spotify Downloader\n"
-        old = target.read_text("utf-8", "replace") if target.exists() else start
-        if not old.startswith(start):  # the user's own file
+        old = target.read_text("utf-8", "replace") if target.exists() else PLAYLIST
+        if not old.startswith(PLAYLIST):  # the user's own file
             return
         entries = {}
         for t, path in songs:
             file = "./" * path.name.startswith("#") + path.name  # a line starting with # is a comment
             entries[file] = " ".join(f"#EXTINF:{round(t.duration) or -1},{t.artist} - {t.title}".split())
         if partial:
-            lines = old.removeprefix(start).splitlines()
+            lines = old.removeprefix(PLAYLIST).splitlines()
             entries |= {file: info for info, file in zip(lines[::2], lines[1::2])
                         if file not in entries and (self.folder / file).exists()}
-        target.write_text(start + "".join(f"{info}\n{file}\n" for file, info in entries.items()), "utf-8")
+        _write_hidden(target, PLAYLIST + "".join(f"{info}\n{file}\n" for file, info in entries.items()))
 
     def in_music(self, track: Track, fmt: str) -> bool:
         return bool(self._entries.get(f"{track.id}:{fmt}", {}).get("music"))

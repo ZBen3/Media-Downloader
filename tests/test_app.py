@@ -124,6 +124,7 @@ def test_library_recognises_version_1_files_and_bad_index(tmp_path):
     assert Library(tmp_path).find(track("Back in Black", ["AC/DC"]), "mp3")
     (tmp_path / INDEX).write_text(json.dumps({"Song:mp3": {"file": "../secret"}}))
     assert Library(tmp_path).find(track(), "mp3") is None
+    (tmp_path / INDEX).unlink()  # Windows doesn't write to hidden files
     (tmp_path / INDEX).write_text("[1")
     Library(tmp_path)
 

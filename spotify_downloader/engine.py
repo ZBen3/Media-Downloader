@@ -1,9 +1,11 @@
 """Downloads a collection's songs, several at a time."""
 
 import logging
+import os
 import sys
 import tempfile
 import threading
+from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -17,6 +19,14 @@ from .settings import Settings
 log = logging.getLogger(__name__)
 
 BUSY = {"queued", "searching", "downloading", "converting"}
+PAUSE = 3600  # YouTube's limit lasts up to an hour
+
+
+def songs_at_once(s: Settings) -> int:
+    """YouTube makes each download wait 5 seconds, so far more songs fit in than the computer has cores."""
+    if not s.accelerate or s.cookies:  # YouTube bans accounts that go too fast
+        return s.parallel
+    return max(s.parallel, min(16, 2 * (os.cpu_count() or 1)))
 
 
 @contextmanager
@@ -58,6 +68,7 @@ class Engine:
         self._idle = threading.Event()
         self._idle.set()
         self._cancel = threading.Event()
+        self._limited = threading.Event()
         self._found: dict[str, list[Candidate]] = {}
         self.prepare(settings)
 
@@ -138,8 +149,7 @@ class Engine:
     def _run(self, ids: list[str], pick: str) -> None:
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
-            with ThreadPoolExecutor(self.settings.parallel) as pool:
-                list(pool.map(lambda id: self._job(id, pick), ids))
+            self._download_all(ids, pick)
             songs = [(t, Path(s.path)) for t in self.collection.tracks if (s := self.states[t.id]).status in ("done", "saved")]
             if self.collection.own_folder and songs:
                 self.library.write_playlist(self.collection.name, songs, partial=bool(self.collection.notice))
@@ -160,13 +170,35 @@ class Engine:
                         self._set(id, status="saved", message="")
                 self._idle.set()
 
+    def _download_all(self, ids: list[str], pick: str) -> None:
+        """Download these songs. At YouTube's hourly limit, wait and then go on with the rest."""
+        paused = False
+        while True:
+            self._limited.clear()
+            with ThreadPoolExecutor(songs_at_once(self.settings)) as pool:
+                list(pool.map(lambda id: self._job(id, pick), ids))
+            left = [i for i in ids if self.states[i].status == "queued"]
+            if not self._limited.is_set() or self._cancel.is_set():
+                return
+            if paused and len(left) == len(ids):  # the pause didn't help
+                self.notice = "YouTube is still limiting this connection. Try again later."
+                self._cancel.set()
+                return
+            until = (datetime.now() + timedelta(seconds=PAUSE)).strftime("%I:%M %p").lstrip("0")
+            self.notice = f"YouTube's hourly limit is reached. Continuing by itself at {until} if you leave the app open."
+            self._cancel.wait(PAUSE)
+            self.notice, ids, paused = "", left, True
+
     def _job(self, id: str, pick: str) -> None:
         track = self.tracks[id]
         try:
-            if not self._cancel.is_set():
+            if not self._cancel.is_set() and not self._limited.is_set():
                 self._download(track, pick)
         except sources.Cancelled:
             self._set(id, status="idle", progress=0.0)
+        except sources.Limited:
+            self._set(id, status="queued", progress=0.0)
+            self._limited.set()
         except sources.Blocked as e:
             self.notice = str(e)
             self._set(id, status="failed", message=str(e))
@@ -210,6 +242,8 @@ class Engine:
         s, id = self.settings, track.id
         with tempfile.TemporaryDirectory(prefix="spotify-downloader-", ignore_cleanup_errors=True) as tmp:
             self._set(id, status="downloading", progress=0.0)
+            words = sources.begin(audio.fetch_lyrics, track) if s.lyrics or s.lrc_files else None
+            art = sources.begin(audio.fetch_cover, track.cover or option.cover)
             raw = sources.download(option.url, Path(tmp), s.format, s.cookies,
                                    lambda p: self._set(id, progress=round(p, 3)), self._cancel.is_set)
             self._set(id, status="converting", progress=1.0)
@@ -218,16 +252,16 @@ class Engine:
             if option.title and track.duration and audio.length(file) < track.duration - 20:
                 raise sources.SourceError("The source only had part of the song.")
             stopped = self._cancel.is_set
-            lyrics, timed = sources.unless_cancelled(stopped, audio.fetch_lyrics, track) if s.lyrics or s.lrc_files else ("", "")
-            cover = sources.unless_cancelled(stopped, audio.fetch_cover, track.cover or option.cover)
+            lyrics, timed = sources.result_of(words, stopped) if words else ("", "")
+            cover = sources.result_of(art, stopped)
             audio.tag(file, replace(track, album=track.album or option.album), cover, lyrics if s.lyrics else "")
             if self._cancel.is_set():
                 raise sources.Cancelled
             if self.library.in_music(track, s.format):
                 self.notice = f"The old version is still in Music. Delete it there if you don't want it: {track.title}."
             path = self.library.add(track, s.format, file)
-            if s.lrc_files and timed and not (words := path.with_suffix(".lrc")).exists():  # it may be the user's own
-                words.write_text(timed, "utf-8")
+            if s.lrc_files and timed and not (lrc := path.with_suffix(".lrc")).exists():  # it may be the user's own
+                lrc.write_text(timed, "utf-8")
         matched = f"{option.title} – {', '.join(option.artists)}" if option.title else ""
         self._set(id, status="done", path=str(path), matched=matched, message="")
 

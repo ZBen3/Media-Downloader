@@ -126,6 +126,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 .options li > div { flex: 1; min-width: 0; }
 .options button { height: 28px; }
 #version { margin: auto auto auto 0; -webkit-user-select: text; user-select: text; }
+#open { min-width: 72px; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 11px 20px; }
 .field > span, .field > div { min-width: 0; }
 .field small { display: block; font-size: 12px; color: var(--dim); text-wrap: pretty; }
@@ -140,7 +141,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 <form id="bar">
   <button id="refresh" type="button" aria-label="Check for new songs and app updates" title="Check for new songs and app updates"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8L13.5 5.5M13.5 2v3.5H10"/></svg></button>
   <input id="query" type="text" aria-label="Link or song name" placeholder="Paste a link or song name" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <button id="open" class="primary">Open</button>
+  <button id="open" class="primary">Paste</button>
   <button id="file" type="button" title="Open a .csv or .txt song list">Open file…</button>
   <button id="listsBtn" type="button" hidden>Playlists</button>
   <button id="settingsBtn" type="button">Settings</button>
@@ -209,6 +210,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
     <select id="theme"><option value="auto">Same as system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label class="field"><span>MP3 quality<small>Higher numbers make bigger files. The other formats ignore this.</small></span>
     <select id="quality"><option value="best">Best (variable)</option><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option></select></label>
+  <label class="field"><span>Acceleration<small>Up to 16 songs at once, depending on your computer. Not used with a cookies file, to protect your account.</small></span><input id="accelerate" type="checkbox"></label>
   <label class="field"><span>Songs at once<small>Lower this if downloads start getting refused.</small></span>
     <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
   <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
@@ -235,7 +237,7 @@ const PROBLEM = new Set(["review", "failed"]);
 const LABEL = { queued: "Waiting", searching: "Finding match", converting: "Finishing", done: "Saved", saved: "Already saved" };
 const SOURCE = { ytmusic: "YouTube Music", youtube: "YouTube", soundcloud: "SoundCloud" };
 let api, settings = {}, home = "", generation = 0, rev = 0, filter = "all";
-let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false, words = [];
+let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false, finished = false, words = [];
 
 const TICK = '<svg viewBox="0 0 15 15" aria-hidden="true"><path d="m2.5 8 3.5 3.5 6.5-8"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -351,7 +353,7 @@ function summary() {
 function showSettings() {
   document.documentElement.style.colorScheme = settings.theme === "auto" ? "" : settings.theme;
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
-  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
+  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp", "accelerate"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
   $("cookieText").textContent = settings.cookies ? short(settings.cookies) : "Only needed if YouTube refuses downloads or a song is age-restricted.";
   $("cookieClear").hidden = !settings.cookies;
@@ -390,15 +392,24 @@ function showPlaylists(lists) {
   }));
 }
 
+const action = () => info.loading ? "Cancel" : $("query").value.trim() ? "Search" : !info.running && tracks.length && (finished || tracks.every(t => SAVED.has(state[t.id].status))) ? "Clear" : "Paste";
+const showAction = () => { const a = action(); if ($("open").textContent !== a) $("open").textContent = a; };
+
+async function paste() {
+  const t = (await api.paste()).trim();
+  $("query").value = t.split("\n")[0];
+  /^(https?:\/\/|spotify:)/.test(t) ? load($("query").value) : $("query").focus();
+}
+
 async function tick() {
   const was = info.running, wasLoading = info.loading, r = await api.poll(generation, rev);
   const skipped = r.collection ? r.collection.skipped : info.skipped;
   info = { ...r, skipped };
-  $("open").textContent = r.loading ? "Cancel" : "Open";
   showPlaylists(r.playlists);
   $("open").disabled = r.running && !r.loading;
   for (const b of [$("refresh"), $("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
-  for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
+  for (const id of ["format", "source", "folder", "quality", "parallel", "accelerate", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
+  $("parallel").disabled ||= settings.accelerate && !settings.cookies;
   const news = r.update_step || `Version ${r.update} is available.`;
   $("newer").hidden = !r.update || later;
   if ($("newer").firstChild.textContent !== news) $("newer").firstChild.textContent = news;
@@ -411,13 +422,17 @@ async function tick() {
   if (r.collection) {
     const c = r.collection;
     $("chooser").close();
-    generation = r.generation; rev = 0; filter = "all"; words = []; $("find").value = ""; tracks = c.tracks; state = r.changes; batch.clear();
+    generation = r.generation; rev = 0; finished = false; filter = "all"; words = []; $("find").value = ""; tracks = c.tracks; state = r.changes; batch.clear();
     picked = new Set(c.kind === "search" ? [] : tracks.map(t => t.id).filter(id => !c.skip.includes(id)));
     $("name").textContent = $("name").title = c.name;
     $("cover").hidden = !c.cover || c.kind === "search"; if (c.cover) $("cover").src = c.cover;
     $("empty").hidden = true; $("list").hidden = false; $("query").value = ""; $("open").className = "";
     buildRows(); $("rows").scrollTop = 0;
+  } else if (r.generation !== generation) { // cleared
+    generation = r.generation; rev = 0; tracks = []; state = {}; rows = {}; picked.clear(); batch.clear();
+    $("empty").hidden = false; $("list").hidden = true; $("open").className = "primary"; $("query").focus();
   } else if (tracks.length) Object.assign(state, r.changes);
+  if (was && !r.running) finished = true;
 
   if (tracks.length) {
     const changed = Object.keys(r.changes);
@@ -427,6 +442,7 @@ async function tick() {
     if (r.collection) $("go").focus();
     rev = r.rev;
   }
+  showAction();
 }
 
 async function loop() {
@@ -458,9 +474,11 @@ async function choose(id) {
 }
 
 function wire() {
-  $("bar").onsubmit = e => { e.preventDefault(); info.loading ? api.cancel_open() : load($("query").value); };
+  $("bar").onsubmit = e => { e.preventDefault(); ({ Cancel: api.cancel_open, Search: () => load($("query").value), Clear: api.clear, Paste: paste })[action()](); };
+  $("query").oninput = showAction;
+  $("query").onkeydown = e => { if (e.key === "Enter" && !e.target.value.trim()) e.preventDefault(); }; // Enter only searches
   $("query").addEventListener("paste", () => setTimeout(() => { if (/^(https?:\/\/|spotify:)\S+$/.test($("query").value.trim())) load($("query").value); }));
-  $("paste").onclick = async () => { const t = await api.paste(); $("query").value = t.trim().split("\n")[0]; /^(https?:\/\/|spotify:)/.test(t.trim()) ? load($("query").value) : $("query").focus(); };
+  $("paste").onclick = paste;
   $("startLogin").onclick = () => { dismissed = ""; api.log_in(); };
   $("refresh").onclick = () => { dismissed = ""; later = false; api.refresh(); };
   $("file").onclick = () => { dismissed = ""; api.pick_list(); };
@@ -477,7 +495,7 @@ function wire() {
   document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
   const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
-  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp", "accelerate"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
   const keep = $("update_ytdlp"), change = keep.onchange;
   keep.onchange = () => { if (keep.checked) change(); else { keep.checked = true; $("sure").showModal(); } };
   $("turnOff").onclick = () => { $("sure").close(); keep.checked = false; change(); };

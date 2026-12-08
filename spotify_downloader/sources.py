@@ -31,6 +31,10 @@ class Blocked(SourceError):
     """The site is refusing us; carrying on would only make it worse."""
 
 
+class Limited(Blocked):
+    """YouTube only allows so many songs an hour. Unlike other blocks, this one goes away by itself."""
+
+
 class Cancelled(Exception):
     pass
 
@@ -79,9 +83,8 @@ def _options(cookies: str = "", **extra) -> dict:
     return opts | extra
 
 
-def unless_cancelled(cancelled: Callable[[], bool], work: Callable, *args):
-    """work(*args), but stop waiting as soon as the user aborts. A network call
-    can't be interrupted, so an unfinished one ends unseen in its own thread."""
+def begin(work: Callable, *args) -> Future:
+    """Do work(*args) in its own thread."""
     result = Future()
 
     def run():
@@ -90,6 +93,12 @@ def unless_cancelled(cancelled: Callable[[], bool], work: Callable, *args):
         except BaseException as e:
             result.set_exception(e)
     threading.Thread(target=run, daemon=True).start()
+    return result
+
+
+def result_of(result: Future, cancelled: Callable[[], bool]):
+    """What begin() led to, but stop waiting as soon as the user aborts. A network
+    call can't be interrupted, so an unfinished one ends unseen."""
     while not wait([result], 0.1).done:
         if cancelled():
             raise Cancelled
@@ -102,7 +111,9 @@ def explain(error: Exception) -> SourceError:
         return error
     text = re.sub(r"\x1b\[[\d;]*m", "", str(error))
     low = text.lower()
-    if "not a bot" in low or "confirm you" in low and "human" in low or "http error 429" in low or "too many requests" in low:
+    if "rate-limited by youtube" in low:
+        return Limited("YouTube's hourly limit is reached. Try again in an hour.")
+    if "captcha" in low or "not a bot" in low or "confirm you" in low and "human" in low or "http error 429" in low or "too many requests" in low:
         return Blocked("YouTube is limiting this connection. Wait a while, or add a cookies file in Settings.")
     if "confirm your age" in low or "age-restricted" in low:
         return SourceError("Age-restricted. Add a cookies file in Settings to get it.")
@@ -175,7 +186,7 @@ def find(track: Track, source: str = "auto", cookies: str = "", everywhere: bool
         if cancelled():
             raise Cancelled
         try:
-            found += unless_cancelled(cancelled, _search_one, name, query, cookies)
+            found += result_of(begin(_search_one, name, query, cookies), cancelled)
         except Cancelled:
             raise
         except Exception as e:  # one source being down shouldn't stop the others
@@ -284,7 +295,7 @@ def download(url: str, folder: Path, prefer: str, cookies: str,
                 shutil.rmtree(folder, ignore_errors=True)
 
     try:
-        unless_cancelled(cancelled, fetch)
+        result_of(begin(fetch), cancelled)
     except Exception as e:
         if cancelled():
             raise Cancelled from None

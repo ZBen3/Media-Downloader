@@ -323,3 +323,25 @@ def test_refresh_waits_its_turn_and_can_be_cancelled(api, web, offline, monkeypa
     release.set()
     idle(api)
     assert "New" not in api._engine.tracks
+
+
+def test_clearing_the_screen_keeps_files_and_saved_playlists(api, web, tmp_path):
+    web["a"] = ("A", ["One"])
+    get(api, "a")
+    before, shown = saved(tmp_path), api.poll(0, 0)["generation"]
+    api._error = api._report = "Something."
+    api.clear()
+    p = api.poll(shown, 0)
+    assert p["generation"] != shown and "collection" not in p and not p["running"] and p["notice"] == p["error"] == ""
+    assert saved(tmp_path) == before and [x["link"] for x in p["playlists"]] == ["a"]
+
+
+def test_nothing_is_cleared_while_downloading(api, web, offline):  # noqa: F811
+    web["a"], offline["One"] = ("A", ["One"]), "slow"
+    api.open("a")
+    idle(api)
+    api.download(["One"])
+    api.clear()
+    assert api._engine
+    api.stop()
+    idle(api)

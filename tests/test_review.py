@@ -249,7 +249,7 @@ def test_previews_are_never_downloaded(tmp_path, monkeypatch, prefer):
 
 
 def test_window_is_told_the_version(api):
-    assert api.init()["version"] == "1.71.1"
+    assert api.init()["version"] == "1.80"
 
 
 def test_closing_the_window_quits_even_while_something_is_running(tmp_path):
