@@ -1,4 +1,4 @@
-"""Loads the real page in a hidden web view and prints what it shows, as JSON.
+"""Loads the real page in a web view, hidden on the Mac, and prints what it shows, as JSON.
 Run by test_ui.py in its own process, because a web view needs the main thread."""
 
 import json
@@ -150,7 +150,7 @@ PROBES = {
 def main():
     api, out = FakeApi(), {}
     html = (files("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
-    window = webview.create_window("test", html=html, js_api=api, hidden=True, width=620, height=440)
+    window = webview.create_window("test", html=html, js_api=api, hidden=MAC, width=620, height=440)
 
     def wait_for(js):
         for _ in range(100):
