@@ -62,7 +62,7 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 GitHub builds the Windows installer, with the steps in `.github/workflows/windows.yml`. It also runs the tests there, and installs, updates and uninstalls the app. The finished installer is under **Artifacts** on the run's page.
 
-In a release, each app needs its signature next to it: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY` and `REPO` in `updates.py`.
+In a release, each app needs its signature next to it: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY`, `REPO` and the project number in `RELEASES` in `updates.py`.
 
 ## Code
 
