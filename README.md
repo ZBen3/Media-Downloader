@@ -2,7 +2,7 @@
 
 An app for Mac and Windows that takes a Spotify link, finds each song on YouTube Music, YouTube or SoundCloud, and saves it with the right title, artist, album, cover and lyrics. Only download music you have the right to copy.
 
-![The app downloading an album, with three songs saved and the rest in progress](docs/screenshot.png)
+![The app downloading a playlist, with three songs saved and the rest in progress](docs/screenshot.png)
 
 Download it from the [latest release](../../releases/latest), then follow [INSTALL.md](INSTALL.md):
 
