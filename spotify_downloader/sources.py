@@ -102,7 +102,7 @@ def explain(error: Exception) -> SourceError:
         return error
     text = re.sub(r"\x1b\[[\d;]*m", "", str(error))
     low = text.lower()
-    if "not a bot" in low or "http error 429" in low or "too many requests" in low:
+    if "not a bot" in low or "confirm you" in low and "human" in low or "http error 429" in low or "too many requests" in low:
         return Blocked("YouTube is limiting this connection. Wait a while, or add a cookies file in Settings.")
     if "confirm your age" in low or "age-restricted" in low:
         return SourceError("Age-restricted. Add a cookies file in Settings to get it.")

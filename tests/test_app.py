@@ -338,6 +338,8 @@ def test_apple_music_script_compiles(tmp_path):
 
 def test_error_messages():
     assert isinstance(sources.explain(Exception("ERROR: [youtube] x: Sign in to confirm you’re not a bot")), sources.Blocked)
+    assert isinstance(sources.explain(Exception("ERROR: [youtube] x: Sign in to confirm you're human. This helps protect our community")), sources.Blocked)
+    assert not isinstance(sources.explain(Exception("ERROR: [youtube] x: Sign in to confirm your age")), sources.Blocked)
     assert str(sources.explain(Exception("ERROR: [youtube] abc: Odd thing"))) == "Odd thing"
 
 
