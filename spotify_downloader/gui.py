@@ -13,7 +13,7 @@ from pathlib import Path
 import webview
 
 from . import __version__, account, downloader, spotify, updates
-from .engine import Engine
+from .engine import Engine, awake
 from .load import load
 from .settings import Settings, load_playlists, save_playlists
 from .sources import SourceError
@@ -194,6 +194,7 @@ class Api:
             self._cancel_load = threading.Event()
         threading.Thread(target=self._update_all, args=(self._cancel_load, list(self._playlists.items())), daemon=True).start()
 
+    @awake()  # between playlists too
     def _update_all(self, cancel: threading.Event, playlists: list[tuple[str, dict]]) -> None:
         new, notes = 0, []
         for n, (link, p) in enumerate(playlists, 1):
@@ -237,6 +238,7 @@ class Api:
             if e and (e.settings.folder, e.settings.format) != (s.folder, s.format):
                 e.prepare(s)  # what's shown has to match the settings shown below it
             self._report = " ".join([f"{new} new song{'s' * (new != 1)} saved." if new else "No new songs.", *notes])
+        bounce()
 
     # --- Spotify account ---
 
@@ -286,6 +288,10 @@ class Api:
                 self._engine.prepare(self._settings)
                 self._remember(ids)
                 self._engine.start(ids)
+                self._bounce_when_done()
+
+    def _bounce_when_done(self) -> None:
+        threading.Thread(target=lambda e: e.wait() and bounce(), args=(self._engine,), daemon=True).start()
 
     def stop(self) -> None:
         self.cancel_open()
@@ -304,6 +310,7 @@ class Api:
                 self._error = self._report = self._login_error = ""
                 self._ask = None
                 self._engine.choose(id, index)
+                self._bounce_when_done()
 
     def listen(self, id: str, index: int) -> None:
         url = self._engine._found[id][index].url
@@ -360,6 +367,13 @@ def show_theme(theme: str) -> None:
     from PyObjCTools import AppHelper
     name = {"light": "NSAppearanceNameAqua", "dark": "NSAppearanceNameDarkAqua"}.get(theme)
     AppHelper.callAfter(NSApplication.sharedApplication().setAppearance_, NSAppearance.appearanceNamed_(name) if name else None)
+
+
+def bounce() -> None:
+    """Bounce the Dock icon once. macOS only does it if another app is in front."""
+    from AppKit import NSApplication, NSInformationalRequest
+    from PyObjCTools import AppHelper
+    AppHelper.callAfter(NSApplication.sharedApplication().requestUserAttention_, NSInformationalRequest)
 
 
 def _eject_installer() -> None:

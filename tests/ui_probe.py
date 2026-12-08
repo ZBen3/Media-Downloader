@@ -3,11 +3,16 @@ Run by test_ui.py in its own process, because a web view needs the main thread."
 
 import json
 import sys
+import threading
 import time
 from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.resources import files
 
+import AppKit
+import objc
 import webview
+from PyObjCTools import AppHelper
 
 from spotify_downloader import gui
 from spotify_downloader.engine import State
@@ -21,6 +26,8 @@ STATES = {"new": State(), "have": State("saved", path="/x"), "bad": State("faile
 class FakeApi:
     """Stands in for gui.Api, with a fixed list and no network."""
     covers = False
+    changed = []
+    opened = []
     skip = []
     updated = got = logins = 0
     account = False
@@ -34,8 +41,14 @@ class FakeApi:
         return {"settings": asdict(Settings()), "home": "/Users/x", "version": "9.8"}
 
     def update(self, values):
-        gui.show_theme(values["theme"])
+        if "theme" in values:
+            gui.show_theme(values["theme"])
+        else:
+            self.changed.append(values)
         return asdict(Settings()) | values
+
+    def open(self, text):
+        self.opened.append(text)
 
     def update_all(self):
         self.updated += 1
@@ -58,6 +71,54 @@ class FakeApi:
                 {"id": i, "title": i, "artist": "A", "album": "", "duration": 1000,
                  "cover": "data:image/gif;base64,R0lGODlhAQABAAAAACw=" if self.covers else ""} for i in self.states]}
         return out
+
+
+class Outside(BaseHTTPRequestHandler):
+    """Some other website."""
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"outside")
+
+    def log_message(self, *args): pass
+
+
+class Drag(AppKit.NSObject):
+    """A web link being dragged in from another app."""
+    def draggingPasteboard(self): return self.board
+    def draggingLocation(self): return self.point
+    def draggingSource(self): return None
+    def draggingSourceOperationMask(self): return AppKit.NSDragOperationEvery
+    def draggingSequenceNumber(self): return 1
+    def numberOfValidItemsForDrop(self): return 1
+    def setNumberOfValidItemsForDrop_(self, n): pass
+    def draggingFormation(self): return 0
+    def setDraggingFormation_(self, n): pass
+
+    @objc.typedSelector(b"v@:Q@@@@?")
+    def enumerateDraggingItemsWithOptions_forView_classes_searchOptions_usingBlock_(self, *args): pass
+
+
+def drop(window, element, link):
+    """Drop a link on the middle of an element. Returns the window's address afterwards."""
+    x, y = window.evaluate_js(f"(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('{element}').getBoundingClientRect())")
+    drag = Drag.alloc().init()
+
+    def step(name):
+        view = window.native.contentView()
+        if name == "draggingEntered_":
+            drag.board = AppKit.NSPasteboard.pasteboardWithUniqueName()
+            drag.board.clearContents()
+            drag.board.writeObjects_([AppKit.NSURL.URLWithString_(link)])
+            drag.point = view.convertPoint_toView_(AppKit.NSMakePoint(x, y if view.isFlipped() else view.frame().size.height - y), None)
+        getattr(view, name)(drag)
+
+    for name in ("draggingEntered_", "draggingUpdated_", "draggingUpdated_", "prepareForDragOperation_", "performDragOperation_"):
+        AppHelper.callAfter(step, name)
+        time.sleep(0.2)
+    time.sleep(0.5)
+    return window.evaluate_js("location.href")
 
 
 ROW = "rows['{}'].li"
@@ -140,8 +201,27 @@ def main():
             window.evaluate_js("document.querySelector('#newer .plain').click()")
             time.sleep(0.6)
             out["newer"]["hidden_by_not_now"] = window.evaluate_js("document.getElementById('newer').hidden")
+            box, sure = "document.getElementById('update_ytdlp')", "document.getElementById('sure')"
+            window.evaluate_js(f"document.getElementById('settingsBtn').click(); {box}.click()")
+            time.sleep(0.3)
+            out["sure"] = {"asked": window.evaluate_js(f"!!{sure}?.open"), "changed_before_answer": list(api.changed)}
+            window.evaluate_js(f"{sure}?.querySelector('[data-close]').click()")
+            time.sleep(0.3)
+            out["sure"]["kept"] = [window.evaluate_js(f"{box}.checked"), list(api.changed)]
+            window.evaluate_js(f"{box}.click(); document.getElementById('turnOff')?.click()")
+            time.sleep(0.3)
+            out["sure"]["off"] = [window.evaluate_js(f"{box}.checked"), window.evaluate_js(f"!!{sure}?.open"), list(api.changed)]
+            window.evaluate_js(f"{box}.click()")
+            time.sleep(0.3)
+            out["sure"]["on_again"] = [window.evaluate_js(f"!!{sure}?.open"), api.changed[-1:]]
+            window.evaluate_js("document.getElementById('settings').close()")
+            out["find"] = []
+            for text in ("a ODD", "zzz"):
+                window.evaluate_js(f"document.querySelector('[data-filter=all]').click(); {{ const f = document.getElementById('find'); if (f) {{ f.value = '{text}'; f.dispatchEvent(new Event('input')) }} }}")
+                out["find"].append(window.evaluate_js("[tracks.map(t => t.id).filter(i => !rows[i].li.hidden).join(), document.getElementById('none').hidden ? '' : document.getElementById('none').innerText]"))
             api.covers, api.skip, api.generation = True, ["new"], 2
             wait_for("generation === 2")
+            out["find"].append(window.evaluate_js("[tracks.filter(t => !rows[t.id].li.hidden).length, document.getElementById('find')?.value]"))
             out["covers"] = {"art_shown": window.evaluate_js(PROBES["art_shown"]),
                              "picked": window.evaluate_js("[...picked].sort().join()")}
             api.loading = True
@@ -158,6 +238,19 @@ def main():
             time.sleep(0.3)
             out["all_saved"] = {"go": window.evaluate_js(PROBES["go"]),
                                 "go_disabled": window.evaluate_js("document.getElementById('go').disabled")}
+            site = HTTPServer(("127.0.0.1", 0), Outside)
+            threading.Thread(target=site.serve_forever, daemon=True).start()
+            link = f"http://127.0.0.1:{site.server_port}/"
+            out["drop"] = {"link": link}
+            for where, target, busy in (("box", "#query", False), ("page", "body", False), ("busy_box", "#query", True), ("busy_page", "body", True)):
+                api.running = busy
+                time.sleep(0.6)
+                api.opened.clear()
+                out["drop"][where] = [drop(window, target, link), list(api.opened)]
+            api.running = False
+            time.sleep(0.6)
+            api.opened.clear()
+            out["drop"]["file"] = [drop(window, "body", "file:///etc/hosts"), list(api.opened)]
         finally:
             window.destroy()
 

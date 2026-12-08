@@ -20,6 +20,11 @@ from .sources import Cancelled, SourceError
 
 EXTENSION = {"mp3": "mp3", "m4a": "m4a", "alac": "m4a", "flac": "flac", "opus": "opus"}
 
+# Files come from strangers, and most of ffmpeg's security holes are in formats songs never use.
+ONLY_SONGS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,mp3,aac,ogg,flac,wav,mpegts",
+              "-codec_whitelist", "aac,mp3float,opus,vorbis,flac,alac,ac3,eac3,pcm_s16le,pcm_s24le"]
+ONLY_WEBP = ["-protocol_whitelist", "pipe", "-format_whitelist", "webp_pipe", "-codec_whitelist", "webp"]
+
 
 def ffmpeg_path() -> str:
     try:
@@ -33,7 +38,7 @@ def ffmpeg_path() -> str:
 
 
 def _codec(path: Path) -> str:
-    out = subprocess.run([ffmpeg_path(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, errors="replace")
+    out = subprocess.run([ffmpeg_path(), "-hide_banner", *ONLY_SONGS, "-i", str(path)], capture_output=True, text=True, errors="replace")
     m = re.search(r"Audio: (\w+)", out.stderr)
     return m.group(1) if m else ""
 
@@ -54,7 +59,7 @@ def _encoder_args(fmt: str, quality: str, codec: str) -> list[str]:
 
 def convert(src: Path, fmt: str, quality: str, cancelled: Callable[[], bool]) -> Path:
     dst = src.with_name(f"final.{EXTENSION[fmt]}")
-    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", str(src),
+    args = [ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *ONLY_SONGS, "-i", str(src),
             "-map", "0:a:0", "-map_metadata", "-1", *_encoder_args(fmt, quality, _codec(src))]
     if dst.suffix == ".m4a":
         args += ["-movflags", "+faststart"]
@@ -90,16 +95,16 @@ def fetch_cover(url: str) -> bytes | None:
     if r.content[:3] == b"\xff\xd8\xff" or r.content[:4] == b"\x89PNG":
         return r.content
     # YouTube often serves WebP, which music players don't accept.
-    out = subprocess.run([ffmpeg_path(), "-loglevel", "error", "-i", "pipe:0", "-frames:v", "1",
+    out = subprocess.run([ffmpeg_path(), "-loglevel", "error", *ONLY_WEBP, "-i", "pipe:0", "-frames:v", "1",
                           "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "pipe:1"],
                          input=r.content, capture_output=True)
     return out.stdout if out.returncode == 0 and out.stdout else None
 
 
-def fetch_lyrics(track: Track) -> str:
-    """Plain lyrics from lrclib.net, or "" if it has none."""
+def fetch_lyrics(track: Track) -> tuple[str, str]:
+    """Plain and timed lyrics from lrclib.net. Either is "" if it has none."""
     if not track.artists:
-        return ""
+        return "", ""
     params = {"track_name": track.title, "artist_name": track.artists[0]}
     if track.album:
         params["album_name"] = track.album
@@ -111,9 +116,10 @@ def fetch_lyrics(track: Track) -> str:
             if r.status_code != 429:
                 break
             time.sleep(min(10, int(r.headers.get("retry-after", 1))))  # it asks for a second or so
-        return (r.json().get("plainLyrics") or "") if r.ok else ""
+        found = r.json() if r.ok else {}
+        return found.get("plainLyrics") or "", found.get("syncedLyrics") or ""
     except (requests.RequestException, ValueError):
-        return ""
+        return "", ""
 
 
 def tag(path: Path, track: Track, cover: bytes | None, lyrics: str = "") -> None:

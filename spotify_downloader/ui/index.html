@@ -73,6 +73,8 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 #tools button { height: 26px; padding: 0 10px; color: var(--dim); }
 #tools button[aria-pressed=true] { background: var(--hover); color: var(--text); font-weight: 600; }
 #tools .gap { flex: 1; }
+#find { appearance: none; width: 170px; height: 26px; margin-right: 6px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 7px; background: var(--raised); }
+#find::placeholder { color: var(--dim); opacity: 1; }
 
 #rows { flex: 1; overflow-y: auto; margin: 0; padding: 4px 10px 12px; list-style: none; }
 .row { display: grid; grid-template-columns: 15px 38px minmax(0, 1fr) auto 44px; gap: 12px; align-items: center;
@@ -145,7 +147,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 <div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Update</button></div>
 
 <main id="empty">
-  <h1>Paste a Spotify link to start</h1>
+  <h1>Paste or drop a Spotify link to start</h1>
   <p>Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs. You can also open YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
   <div><button id="paste" class="primary">Paste link</button><button id="startLogin" hidden>Log in to Spotify</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
 </main>
@@ -161,6 +163,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
   <div id="tools">
     <label><input id="all" type="checkbox"><span id="picked"></span></label>
     <span class="gap"></span>
+    <input id="find" type="search" aria-label="Find a song in this list" placeholder="Find a song" autocomplete="off" spellcheck="false">
     <button class="plain" data-filter="all">All</button>
     <button class="plain" data-filter="missing">Not saved</button>
     <button class="plain" data-filter="problems">Problems</button>
@@ -205,12 +208,18 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
   <label class="field"><span>Songs at once<small>Lower this if downloads start getting refused.</small></span>
     <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
   <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
+  <label class="field"><span>Save timed lyrics<small>Puts an .lrc file next to each new song that has them, for players that show the words as they're sung.</small></span><input id="timed_lyrics" type="checkbox"></label>
   <label class="field"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
   <label class="field"><span>Keep downloads working<small>Gets newer versions of yt-dlp, which does the downloading, from pypi.org. They're used the next time you open the app.</small></span><input id="update_ytdlp" type="checkbox"></label>
   <div class="field"><div>Cookies file<small id="cookieText" class="clip"></small></div>
     <div class="act"><button id="cookieClear">Remove</button><button id="cookiePick">Choose…</button></div></div>
   <div class="field"><div>Spotify account<small id="accountText" role="status"></small></div><button id="login">Log in</button></div>
   <footer><span id="version" class="dim"></span><button class="primary" data-close>Done</button></footer>
+</dialog>
+
+<dialog id="sure" role="alertdialog" aria-labelledby="sureTitle" aria-describedby="sureText">
+  <header><h2 id="sureTitle">Turn off “Keep downloads working”?</h2><p id="sureText">YouTube changes often, and the app gets fixes for that by itself. If you turn this off, downloads can stop working until you install a new version of the app.</p></header>
+  <footer><button id="turnOff">Turn off</button><button class="primary" data-close autofocus>Keep it on</button></footer>
 </dialog>
 
 <script>
@@ -222,10 +231,11 @@ const PROBLEM = new Set(["review", "failed"]);
 const LABEL = { queued: "Waiting", searching: "Finding match", converting: "Finishing", done: "Saved", saved: "Already saved" };
 const SOURCE = { ytmusic: "YouTube Music", youtube: "YouTube", soundcloud: "SoundCloud" };
 let api, settings = {}, home = "", generation = 0, rev = 0, filter = "all";
-let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false;
+let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false, words = [];
 
 const TICK = '<svg viewBox="0 0 15 15" aria-hidden="true"><path d="m2.5 8 3.5 3.5 6.5-8"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fold = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); // "beyonce" finds Beyoncé
 const clock = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
 const songs = n => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`;
 const short = p => p === home ? "Home" : p.startsWith(home + "/") ? p.slice(home.length + 1) : p;
@@ -254,7 +264,7 @@ function buildRows() {
     if (t.cover) { art.loading = "lazy"; art.alt = ""; art.src = small(t.cover); }
     text.append(el("div", "title clip", t.title), sub);
     li.append(pick, art, text, side, el("div", "time", clock(t.duration)));
-    rows[t.id] = { li, check, side, sub, why };
+    rows[t.id] = { li, check, side, sub, why, text: fold(`${t.title} ${about}`) };
     return li;
   }));
 }
@@ -289,7 +299,7 @@ function paint(id) {
   side.replaceChildren(...parts);
 }
 
-const shown = id => filter === "all" || (filter === "missing" ? !SAVED.has(state[id].status) : PROBLEM.has(state[id].status));
+const shown = id => words.every(w => rows[id].text.includes(w)) && (filter === "all" || (filter === "missing" ? !SAVED.has(state[id].status) : PROBLEM.has(state[id].status)));
 const selectable = () => tracks.map(t => t.id).filter(id => shown(id) && !SAVED.has(state[id].status));
 
 function summary() {
@@ -325,7 +335,7 @@ function summary() {
     const show = shown(t.id);
     rows[t.id].li.hidden = !show; visible += show;
   }
-  $("none").hidden = visible > 0; $("rows").hidden = !visible;
+  $("none").hidden = visible > 0; $("none").textContent = words.length ? "No songs match." : "Every song is saved."; $("rows").hidden = !visible;
   document.querySelectorAll("[data-filter]").forEach(b => {
     b.setAttribute("aria-pressed", b.dataset.filter === filter);
     if (b.dataset.filter === "problems") { b.hidden = !problems; b.textContent = `Problems (${problems})`; }
@@ -334,7 +344,7 @@ function summary() {
 
 function showSettings() {
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
-  for (const k of ["lyrics", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
+  for (const k of ["lyrics", "timed_lyrics", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
   $("cookieText").textContent = settings.cookies ? short(settings.cookies) : "Only needed if YouTube refuses downloads or a song is age-restricted.";
   $("cookieClear").hidden = !settings.cookies;
@@ -380,7 +390,7 @@ async function tick() {
   showPlaylists(r.playlists);
   $("open").disabled = r.running && !r.loading;
   for (const b of [$("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
-  for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
+  for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "timed_lyrics", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
   const news = r.update_step || `Version ${r.update} is available.`;
   $("newer").hidden = !r.update || later;
   if ($("newer").firstChild.textContent !== news) $("newer").firstChild.textContent = news;
@@ -393,7 +403,7 @@ async function tick() {
   if (r.collection) {
     const c = r.collection;
     $("chooser").close();
-    generation = r.generation; rev = 0; filter = "all"; tracks = c.tracks; state = r.changes; batch.clear();
+    generation = r.generation; rev = 0; filter = "all"; words = []; $("find").value = ""; tracks = c.tracks; state = r.changes; batch.clear();
     picked = new Set(c.kind === "search" ? [] : tracks.map(t => t.id).filter(id => !c.skip.includes(id)));
     $("name").textContent = $("name").title = c.name;
     $("cover").hidden = !c.cover || c.kind === "search"; if (c.cover) $("cover").src = c.cover;
@@ -451,13 +461,17 @@ function wire() {
     if (info.running) { stopping = true; api.stop(); summary(); return; }
     dismissed = ""; batch = new Set(picked); api.download(tracks.map(t => t.id).filter(id => picked.has(id)));
   };
+  $("find").oninput = () => { words = fold($("find").value).split(/\s+/).filter(Boolean); summary(); };
   $("reveal").onclick = () => api.reveal();
   $("all").onchange = () => { selectable().forEach(id => $("all").checked ? picked.add(id) : picked.delete(id)); tracks.forEach(t => paint(t.id)); summary(); };
   document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; summary(); });
   document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
   const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
-  for (const k of ["lyrics", "apple_music", "update_ytdlp"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  for (const k of ["lyrics", "timed_lyrics", "apple_music", "update_ytdlp"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  const keep = $("update_ytdlp"), change = keep.onchange;
+  keep.onchange = () => { if (keep.checked) change(); else { keep.checked = true; $("sure").showModal(); } };
+  $("turnOff").onclick = () => { $("sure").close(); keep.checked = false; change(); };
   $("folder").onclick = () => save(api.pick_folder());
   $("cookiePick").onclick = () => save(api.pick_cookies());
   $("cookieClear").onclick = () => save(api.update({ cookies: "" }));
@@ -465,6 +479,14 @@ function wire() {
   document.querySelectorAll(".update").forEach(b => b.onclick = () => { $("lists").close(); dismissed = ""; api.update_all(); });
   $("settingsBtn").onclick = () => $("settings").showModal();
 }
+
+// Left alone, a dropped link or file would open in this window, and any page in it can use the app's controls.
+for (const type of ["dragover", "drop"]) window.addEventListener(type, e => {
+  const box = $("query"), link = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+  const open = type === "drop" && /^(https?:\/\/|spotify:)/.test(link.trim());
+  if (open || e.target !== box || box.disabled) e.preventDefault(); // other text can still be dropped in the box
+  if (open && !box.disabled) load(link.trim().split("\n")[0]);
+});
 
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;

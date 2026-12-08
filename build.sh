@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds "Spotify Downloader.dmg" from scratch. Needs Python from python.org.
+# Builds "Spotify Downloader.dmg" from scratch. Needs Python 3.14 from python.org.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -7,13 +7,10 @@ NAME="Spotify Downloader"
 APP="dist/$NAME.app"
 VENV="venv-build"
 
-PY=""
-for v in 3.13 3.12 3.11; do
-    p="/Library/Frameworks/Python.framework/Versions/$v/bin/python3"
-    if [ -x "$p" ]; then PY="$p"; break; fi
-done
-if [ -z "$PY" ]; then
-    echo "Install Python 3.13 from https://www.python.org/downloads/macos/ first." >&2
+# Python and its OpenSSL go into the app, so an old one brings its security holes along.
+PY="/Library/Frameworks/Python.framework/Versions/3.14/bin/python3"
+if ! "$PY" -c "import sys; sys.exit(sys.version_info < (3, 14, 11))" 2>/dev/null; then
+    echo "Install the newest Python 3.14 (3.14.11 or later) from https://www.python.org/downloads/macos/ first." >&2
     exit 1
 fi
 

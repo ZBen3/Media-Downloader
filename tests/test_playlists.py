@@ -55,7 +55,7 @@ def names(api):
 
 
 def saved(tmp_path):
-    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != "." and p.suffix != ".m3u8")
+    return sorted(str(p.relative_to(tmp_path / "music")) for p in (tmp_path / "music").rglob("*.*") if p.name[0] != "." and p.suffix not in (".m3u8", ".lrc"))
 
 
 def test_new_songs_are_fetched_from_every_playlist(api, web, tmp_path):
@@ -238,3 +238,16 @@ def test_launch_check_gives_way_to_the_user(api, web):
     again.open("b")
     idle(again)
     assert at_launch(again) == ""
+
+
+def test_dock_icon_bounces_once_when_everything_is_done(api, web, monkeypatch):
+    bounces = []
+    monkeypatch.setattr(gui, "bounce", lambda: bounces.append(api._busy()))
+    web.update(a=("A", ["One"]), b=("B", ["Two"]))
+    get(api, "a")
+    until(lambda: bounces == [False])
+    get(api, "b")
+    until(lambda: bounces == [False] * 2)
+    web.update(a=("A", ["One", "Three"]), b=("B", ["Two", "Four"]))
+    update(api)
+    until(lambda: bounces == [False] * 3)

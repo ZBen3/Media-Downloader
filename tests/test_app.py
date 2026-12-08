@@ -1,7 +1,9 @@
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from mutagen import File
@@ -178,7 +180,7 @@ def offline(monkeypatch, tone):
     monkeypatch.setattr(sources, "find", rank_passthrough)
     monkeypatch.setattr(sources, "download", download)
     monkeypatch.setattr(audio, "fetch_cover", lambda url: b"\xff\xd8\xff" + b"0" * 50)
-    monkeypatch.setattr(audio, "fetch_lyrics", lambda t: "words")
+    monkeypatch.setattr(audio, "fetch_lyrics", lambda t: ("words", "[00:01.00] words"))
     return plan
 
 
@@ -209,6 +211,74 @@ def test_formats_and_tags(tmp_path, offline, fmt, codec):
         key = "\xa9ART" if path.suffix == ".m4a" else "artist"
         assert f[key] == ["AC/DC"]
         assert f.get("covr") or getattr(f, "pictures", None) or f.get("metadata_block_picture")
+
+
+def make_media(path, *args):
+    subprocess.run([audio.ffmpeg_path(), "-loglevel", "error", *args, str(path)], check=True)
+    return path
+
+
+SINE, PICTURE = ("-f", "lavfi", "-i", "sine=d=2"), ("-f", "lavfi", "-i", "testsrc=d=2:s=64x64")
+
+
+@pytest.mark.parametrize("name, args", [
+    ("a.mp4", (*PICTURE, *SINE, "-c:v", "libx264", "-c:a", "aac")), ("a.webm", (*PICTURE, *SINE, "-c:v", "libvpx", "-c:a", "libvorbis")),
+    ("a.ts", (*SINE, "-c:a", "aac")), ("a.aac", SINE), ("a.mp3", SINE), ("a.ogg", (*SINE, "-c:a", "libopus")), ("a.flac", SINE),
+    ("a.wav", SINE), ("b.wav", (*SINE, "-c:a", "pcm_s24le")), ("b.mp4", (*SINE, "-c:a", "eac3"))])
+def test_what_sites_offer_can_be_converted(tmp_path, name, args):
+    out = audio.convert(make_media(tmp_path / name, *args), "mp3", "best", lambda: False)
+    assert audio.length(out) == pytest.approx(2, abs=0.2)
+
+
+def test_converter_refuses_what_songs_never_use(tmp_path):
+    """Most of ffmpeg's security holes are in its hundreds of rare formats."""
+    song = make_media(tmp_path / "song.mp3", *SINE)
+    (tmp_path / "list.webm").write_text(f"ffconcat version 1.0\nfile {song.name}\n")  # reads other files
+    for src in (tmp_path / "list.webm", make_media(tmp_path / "rare.mka", *SINE, "-c:a", "wavpack")):
+        with pytest.raises(sources.SourceError):
+            audio.convert(src, "mp3", "best", lambda: False)
+
+
+def test_covers(tmp_path, monkeypatch):
+    def fetch(name, *args):
+        data = make_media(tmp_path / name, *PICTURE, "-frames:v", "1", *args).read_bytes()
+        monkeypatch.setattr(audio.requests, "get", lambda url, timeout: SimpleNamespace(content=data, raise_for_status=lambda: None))
+        return audio.fetch_cover("https://x/")
+
+    assert fetch("a.webp", "-c:v", "libwebp")[:3] == b"\xff\xd8\xff"
+    assert fetch("a.gif") is None
+
+
+def test_timed_lyrics_go_next_to_the_song(tmp_path, offline):
+    e = make(tmp_path, "One", "Two", lyrics=False)
+    e.folder.mkdir()
+    (e.folder / "Two - AC_DC.lrc").write_text("my own")
+    finish(e)
+    assert (e.folder / "One - AC_DC.lrc").read_text() == "[00:01.00] words"
+    assert (e.folder / "Two - AC_DC.lrc").read_text() == "my own"
+    assert not ID3(e.states["One"].path).getall("USLT")
+
+
+def test_timed_lyrics_can_be_turned_off(tmp_path, offline):
+    finish(make(tmp_path, "One", timed_lyrics=False))
+    assert not list(tmp_path.rglob("*.lrc"))
+
+
+def test_mac_stays_awake_only_while_downloading(tmp_path, offline):
+    def awake():
+        held = subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True, check=True).stdout
+        return any(f"pid {os.getpid()}(" in line and "PreventUserIdleSystemSleep" in line for line in held.splitlines())
+
+    offline["One"] = "slow"
+    e = make(tmp_path, "One")
+    assert not awake()
+    e.start(["One"])
+    time.sleep(0.5)
+    during = awake()
+    e.cancel()
+    assert e.wait(10)
+    time.sleep(0.5)
+    assert during and not awake()
 
 
 def test_mixed_results_then_rerun_only_fetches_missing(tmp_path, offline):

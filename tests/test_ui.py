@@ -111,3 +111,21 @@ def test_login_button_next_to_the_message(page):
 
 def test_login_button_on_the_start_screen_goes_away_after_login(page):
     assert page["start_login"] == [False, 1, True]
+
+
+def test_turning_off_downloader_updates_asks_first(page):
+    off, on = {"update_ytdlp": False}, {"update_ytdlp": True}
+    assert page["sure"] == {"asked": True, "changed_before_answer": [], "kept": [True, []],
+                            "off": [False, False, [off]], "on_again": [False, [on]]}
+
+
+def test_a_dropped_link_opens_as_a_list_and_never_as_a_page(page):
+    # Any page in the window can use the app's controls.
+    d, here = page["drop"], "about:blank"
+    opened, ignored = [here, [d["link"]]], [here, []]
+    assert d == {"link": d["link"], "box": opened, "page": opened, "busy_box": ignored, "busy_page": ignored, "file": ignored}
+
+
+def test_songs_can_be_found_in_the_list(page):
+    # The artist is A. A new list starts without the old search.
+    assert page["find"] == [["odd", ""], ["", "No songs match."], [4, ""]]

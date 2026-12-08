@@ -10,6 +10,8 @@ This project isn't connected to Spotify. You only need to log in to Spotify for 
 
 ## What you can open
 
+Paste a link, or drag it from your browser and drop it on the window.
+
 - Public Spotify playlists, albums and songs, including short `spotify.link` addresses. Without a login, Spotify only shows the first 100 songs of a playlist
 - With your own Spotify account logged in under Settings: playlists of any length, your private playlists and Liked Songs (`https://open.spotify.com/collection/tracks`)
 - YouTube and SoundCloud links. If SoundCloud only offers a 30-second preview, the app looks for the full song elsewhere
@@ -22,6 +24,8 @@ This project isn't connected to Spotify. You only need to log in to Spotify for 
 - **Matching:** a result must agree on title, artist and length. Live versions, covers, remixes and sped-up copies are rejected unless that's what you asked for. If nothing is a sure match, the song is marked and you choose.
 - **Opening a playlist again** only downloads what's missing. Files from version 1.0 are recognised.
 - **Get new songs** checks every saved playlist and downloads what's missing. A playlist is saved when you download it, unless you leave out more than half of its songs. Each one keeps its own folder and format, and songs you unticked stay out. When the app opens, it tells you which of them have new songs, and downloads nothing until you ask. Albums and song-list files aren't saved.
+- **Long downloads:** the Mac stays awake until they finish, unless you close the lid or run out of battery. If you're in another app, the Dock icon bounces when they're done.
+- **Timed lyrics:** each new song that has them gets an `.lrc` file with the same name. Players that support these show the words as they're sung. You can turn this off in Settings.
 - **Playlist file:** each playlist or album folder gets an `.m3u8` file, so players such as VLC keep the order.
 - **Apple Music:** with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
 - **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your Mac. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.
@@ -48,7 +52,7 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 ## Building
 
-`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs Python from python.org. Each build picks up the newest yt-dlp.
+`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs the newest Python 3.14 from python.org. Each build picks up the newest yt-dlp.
 
 A release needs two files: the `.dmg` and its `.dmg.sig`, which `build.sh` makes with the author's key (see `sign.py`). In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY` and `REPO` in `updates.py`.
 

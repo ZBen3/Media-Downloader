@@ -32,6 +32,7 @@ class Settings:
     folder: str = str(Path.home() / "Downloads")
     parallel: int = 4
     lyrics: bool = True
+    timed_lyrics: bool = True
     apple_music: bool = False
     cookies: str = ""
     theme: str = "auto"

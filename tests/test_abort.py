@@ -61,22 +61,22 @@ def test_abort_while_fetching_extras(tmp_path, offline, stuck, monkeypatch, step
 
 
 def test_lyrics_are_on_by_default():
-    assert Settings().lyrics
+    assert Settings().lyrics and Settings().timed_lyrics
 
 
 def test_lyrics_wait_when_the_server_is_busy(monkeypatch):
     busy = SimpleNamespace(ok=False, status_code=429, headers={"retry-after": "0"})
-    good = SimpleNamespace(ok=True, status_code=200, headers={}, json=lambda: {"plainLyrics": "la"})
+    good = SimpleNamespace(ok=True, status_code=200, headers={}, json=lambda: {"plainLyrics": "la", "syncedLyrics": "[00:01.00] la"})
     answers = [busy, busy, good]
     monkeypatch.setattr(audio.requests, "get", lambda *a, **k: answers.pop(0))
-    assert REAL_LYRICS(track()) == "la"
+    assert REAL_LYRICS(track()) == ("la", "[00:01.00] la")
 
 
 def test_lyrics_give_up_in_the_end(monkeypatch):
     asked = []
     busy = SimpleNamespace(ok=False, status_code=429, headers={"retry-after": "0"})
     monkeypatch.setattr(audio.requests, "get", lambda *a, **k: asked.append(1) or busy)
-    assert REAL_LYRICS(track()) == ""
+    assert REAL_LYRICS(track()) == ("", "")
     assert len(asked) == 5
 
 
