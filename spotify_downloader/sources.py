@@ -43,10 +43,11 @@ class _Quiet:
 def deno_path() -> str | None:
     """yt-dlp needs a JavaScript runtime for YouTube. Apps opened from Finder
     don't get the shell's PATH, so look for it explicitly."""
-    resources = os.environ.get("RESOURCEPATH")  # set inside the built .app
+    resources = os.environ.get("RESOURCEPATH")  # set inside the built app
+    name = "deno.exe" if sys.platform == "win32" else "deno"
     places = [
-        Path(resources) / "bin" / "deno" if resources else None,
-        Path(sys.prefix) / "bin" / "deno",
+        Path(resources) / "bin" / name if resources else None,
+        Path(sys.executable).with_name(name),
         Path("/opt/homebrew/bin/deno"),
         Path("/usr/local/bin/deno"),
         Path.home() / ".deno" / "bin" / "deno",

@@ -1,6 +1,7 @@
 """Downloads a collection's songs, several at a time."""
 
 import logging
+import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +21,12 @@ BUSY = {"queued", "searching", "downloading", "converting"}
 
 @contextmanager
 def awake():
-    """Keep the Mac from going to sleep, which would stop the downloads."""
+    """Keep the computer from going to sleep, which would stop the downloads."""
+    if sys.platform == "win32":
+        from . import windows
+        with windows.awake():
+            yield
+        return
     from Foundation import NSActivityUserInitiated, NSProcessInfo
     mac = NSProcessInfo.processInfo()
     activity = mac.beginActivityWithOptions_reason_(NSActivityUserInitiated, "Downloading songs")

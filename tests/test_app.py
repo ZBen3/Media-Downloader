@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,8 @@ from spotify_downloader.engine import Engine
 from spotify_downloader.library import INDEX, Library, safe_name
 from spotify_downloader.models import Candidate, Collection, Track
 from spotify_downloader.settings import Settings
+
+mac = pytest.mark.skipif(sys.platform != "darwin", reason="needs a Mac")
 
 
 def track(title="Song", artists=("Band",), duration=200.0, **kw):
@@ -142,7 +145,8 @@ def test_settings_reject_nonsense(tmp_path, monkeypatch):
     assert (s.format, s.parallel, s.lyrics, s.folder) == ("mp3", 8, True, "/x")
     s.save()
     assert Settings.load() == s
-    assert (tmp_path / "settings.json").stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # there the home folder itself is private
+        assert (tmp_path / "settings.json").stat().st_mode & 0o777 == 0o600
 
 
 # --- Audio and engine, with ffmpeg but no network ---
@@ -264,9 +268,10 @@ def test_no_lyrics_files_unless_asked(tmp_path, offline):
     assert not list(tmp_path.rglob("*.lrc"))
 
 
+@mac
 def test_mac_stays_awake_only_while_downloading(tmp_path, offline):
     def awake():
-        held = subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True, check=True).stdout
+        held = subprocess.run(["pmset", "-g", "assertions"], capture_output=True, text=True, errors="replace", check=True).stdout
         return any(f"pid {os.getpid()}(" in line and "PreventUserIdleSystemSleep" in line for line in held.splitlines())
 
     offline["One"] = "slow"
@@ -323,6 +328,7 @@ def test_apple_music_gets_each_song_once(tmp_path, offline, monkeypatch):
     assert calls == [("My: Mix", ["B - AC_DC", "A - AC_DC"]), ("My: Mix", ["C - AC_DC"])]
 
 
+@mac
 def test_apple_music_script_compiles(tmp_path):
     src = tmp_path / "s.applescript"
     src.write_text(engine_mod.apple_music.SCRIPT)

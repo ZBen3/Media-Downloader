@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
+MAC = sys.platform == "darwin"
 
 
 @pytest.fixture(scope="module")
@@ -88,8 +89,8 @@ def test_abort_button_stands_out_while_downloading(page):
 
 
 def test_dark_and_light_can_be_chosen(page):
-    assert page["dark"] == {"page": "rgb(21, 24, 22)", "title_bar": "NSAppearanceNameDarkAqua"}
-    assert page["light"] == {"page": "rgb(247, 248, 247)", "title_bar": "NSAppearanceNameAqua"}
+    assert page["dark"] == {"page": "rgb(21, 24, 22)", "title_bar": "NSAppearanceNameDarkAqua" if MAC else True}
+    assert page["light"] == {"page": "rgb(247, 248, 247)", "title_bar": "NSAppearanceNameAqua" if MAC else False}
 
 
 def test_version_is_shown_in_settings(page):
@@ -119,6 +120,7 @@ def test_turning_off_downloader_updates_asks_first(page):
                             "off": [False, False, [off]], "on_again": [False, [on]]}
 
 
+@pytest.mark.skipif(not MAC, reason="drags like a Mac does")
 def test_a_dropped_link_opens_as_a_list_and_never_as_a_page(page):
     # Any page in the window can use the app's controls.
     d, here = page["drop"], "about:blank"
@@ -146,3 +148,7 @@ def test_progress_bar_says_how_many_songs_are_finished(page):
     during, after = page["progress"]
     assert during == ["2 of 3 songs finished", True, True, "82", "2 of 3 songs finished"]
     assert after[1:] == [False, False, None, None]
+
+
+def test_apple_music_is_only_offered_on_a_mac(page):
+    assert page["music"] is not MAC

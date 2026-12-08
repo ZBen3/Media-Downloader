@@ -4,6 +4,8 @@ build/
 dist/
 old-version/
 *.dmg
+/app/
+newer/
 __pycache__/
 *.pyc
 .DS_Store

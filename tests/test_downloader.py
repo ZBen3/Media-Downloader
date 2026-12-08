@@ -61,7 +61,8 @@ def test_newer_version_is_fetched_and_used_next_time(pypi):
     assert installed() == [folder.name]
     assert (folder / "yt_dlp" / "init.py").read_text() == "new" and (folder / "yt_dlp_ejs" / "init.py").exists()
     assert "https://pypi.org/pypi/yt-dlp-ejs/0.9.9/json" in pypi.asked  # the one yt-dlp asks for
-    assert folder.stat().st_mode & 0o077 == 0
+    if sys.platform != "win32":
+        assert folder.stat().st_mode & 0o077 == 0
     downloader.use_newest()
     assert sys.path[0] == str(folder)
 

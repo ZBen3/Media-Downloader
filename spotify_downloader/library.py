@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import threading
 from pathlib import Path
 
@@ -13,10 +14,14 @@ from .models import Track
 INDEX = ".spotify-downloader.json"
 
 
-def safe_name(name: str, limit: int = 200) -> str:
+def safe_name(name: str) -> str:
     """A file name macOS, Windows and USB sticks all accept."""
     name = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", name)
     name = re.sub(r"\s+", " ", name).strip().lstrip(".").rstrip(". ")
+    windows = sys.platform == "win32"
+    if windows and re.match(r"(con|prn|aux|nul|com\d|lpt\d) *(\.|$)", name, re.I):  # old names for devices
+        name = "_" + name
+    limit = 100 if windows else 200  # Windows only allows 260 for the whole path
     return name.encode()[:limit].decode("utf-8", "ignore").strip() or "Untitled"
 
 
@@ -43,6 +48,9 @@ class Library:
         tmp = self.folder / (INDEX + ".tmp")
         tmp.write_text(json.dumps(self._entries, ensure_ascii=False, indent=1), "utf-8")
         os.replace(tmp, self.folder / INDEX)
+        if sys.platform == "win32":  # a dot doesn't hide a file there
+            import ctypes
+            ctypes.windll.kernel32.SetFileAttributesW(str(self.folder / INDEX), 2)
 
     def find(self, track: Track, fmt: str) -> Path | None:
         """The file already saved for this song, including ones from version 1."""

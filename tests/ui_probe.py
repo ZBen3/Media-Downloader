@@ -1,4 +1,4 @@
-"""Loads the real page in a hidden macOS web view and prints what it shows, as JSON.
+"""Loads the real page in a hidden web view and prints what it shows, as JSON.
 Run by test_ui.py in its own process, because a web view needs the main thread."""
 
 import json
@@ -9,10 +9,13 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.resources import files
 
-import AppKit
-import objc
 import webview
-from PyObjCTools import AppHelper
+
+MAC = sys.platform == "darwin"
+if MAC:
+    import AppKit
+    import objc
+    from PyObjCTools import AppHelper
 
 from spotify_downloader import gui
 from spotify_downloader.engine import State
@@ -38,7 +41,7 @@ class FakeApi:
     states = STATES
 
     def init(self):
-        return {"settings": asdict(Settings()), "home": "/Users/x", "version": "9.8"}
+        return {"settings": asdict(Settings()), "home": "/Users/x", "version": "9.8", "mac": MAC}
 
     def update(self, values):
         if "theme" in values:
@@ -87,20 +90,21 @@ class Outside(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
 
 
-class Drag(AppKit.NSObject):
-    """A web link being dragged in from another app."""
-    def draggingPasteboard(self): return self.board
-    def draggingLocation(self): return self.point
-    def draggingSource(self): return None
-    def draggingSourceOperationMask(self): return AppKit.NSDragOperationEvery
-    def draggingSequenceNumber(self): return 1
-    def numberOfValidItemsForDrop(self): return 1
-    def setNumberOfValidItemsForDrop_(self, n): pass
-    def draggingFormation(self): return 0
-    def setDraggingFormation_(self, n): pass
+if MAC:
+    class Drag(AppKit.NSObject):
+        """A web link being dragged in from another app."""
+        def draggingPasteboard(self): return self.board
+        def draggingLocation(self): return self.point
+        def draggingSource(self): return None
+        def draggingSourceOperationMask(self): return AppKit.NSDragOperationEvery
+        def draggingSequenceNumber(self): return 1
+        def numberOfValidItemsForDrop(self): return 1
+        def setNumberOfValidItemsForDrop_(self, n): pass
+        def draggingFormation(self): return 0
+        def setDraggingFormation_(self, n): pass
 
-    @objc.typedSelector(b"v@:Q@@@@?")
-    def enumerateDraggingItemsWithOptions_forView_classes_searchOptions_usingBlock_(self, *args): pass
+        @objc.typedSelector(b"v@:Q@@@@?")
+        def enumerateDraggingItemsWithOptions_forView_classes_searchOptions_usingBlock_(self, *args): pass
 
 
 def drop(window, element, link):
@@ -167,7 +171,7 @@ def main():
                 window.evaluate_js(f"document.getElementById('theme').value = '{theme}'; document.getElementById('theme').onchange()")
                 time.sleep(0.6)
                 out[theme] = {"page": window.evaluate_js("getComputedStyle(document.body).backgroundColor"),
-                              "title_bar": str(window.native.effectiveAppearance().name())}
+                              "title_bar": str(window.native.effectiveAppearance().name()) if MAC else window.native.is_dark_theme()}
             window.evaluate_js("document.getElementById('listsBtn').click()")
             out["playlists"] = {"shown": window.evaluate_js("document.getElementById('saved').innerText"),
                                 "focused_inside": window.evaluate_js("document.getElementById('lists').contains(document.activeElement)")}
@@ -257,6 +261,9 @@ def main():
             time.sleep(0.3)
             out["all_saved"] = {"go": window.evaluate_js(PROBES["go"]),
                                 "go_disabled": window.evaluate_js("document.getElementById('go').disabled")}
+            out["music"] = window.evaluate_js("document.getElementById('music').hidden")
+            if not MAC:
+                return
             site = HTTPServer(("127.0.0.1", 0), Outside)
             threading.Thread(target=site.serve_forever, daemon=True).start()
             link = f"http://127.0.0.1:{site.server_port}/"

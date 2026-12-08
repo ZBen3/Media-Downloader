@@ -1,10 +1,11 @@
-"""The optional Spotify login. Everyone uses their own account, and the login stays on their Mac.
+"""The optional Spotify login. Everyone uses their own account, and the login stays on their computer.
 It opens playlists of any length, private playlists and Liked Songs."""
 
 import base64
 import hashlib
 import json
 import secrets
+import sys
 import threading
 import time
 import webbrowser
@@ -86,15 +87,18 @@ def log_in(cancelled: Callable[[], bool]) -> None:
                     else "Login was cancelled. You can close this tab." if "error" in answer
                     else "Waiting for Spotify…")
             body = (f"<!doctype html><meta charset=utf-8><title>Spotify Downloader</title>"
-                    f"<body style='font:17px -apple-system;display:grid;place-items:center;height:90vh'>{text}").encode()
+                    f"<body style='font:17px -apple-system,system-ui;display:grid;place-items:center;height:90vh'>{text}").encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
 
+    class Server(HTTPServer):
+        allow_reuse_address = sys.platform != "win32"  # there it would share the port with another program
+
     try:
-        server = HTTPServer(("127.0.0.1", PORT), Handler)
+        server = Server(("127.0.0.1", PORT), Handler)
     except OSError as e:
         raise SpotifyError(f"Another program is using port {PORT}, which the Spotify login needs. "
                            "Quit it and try again.") from e
