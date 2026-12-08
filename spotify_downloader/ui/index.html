@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Spotify Downloader</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f8f7, #151816);
+  --raised: light-dark(#ffffff, #1f2421);
+  --hover: light-dark(#edf0ee, #252b27);
+  --line: light-dark(#dde2df, #2e3531);
+  --edge: light-dark(#87938c, #6a776f); /* outline of things you can edit: 3:1 */
+  --text: light-dark(#17201b, #eef2ef);
+  --dim: light-dark(#58655e, #9daaa2);
+  --accent: light-dark(#0b7a3b, #2fd06f);
+  --on-accent: light-dark(#ffffff, #06210f);
+  --warn: light-dark(#8f5a00, #f0b455);
+  --bad: light-dark(#b3261e, #ff8a80);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; caret-color: var(--accent); }
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+  font: 13px/1.4 -apple-system, system-ui, sans-serif; cursor: default; -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+button, select, input { font: inherit; color: inherit; }
+button, select { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); white-space: nowrap; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled, select:disabled { opacity: .5; }
+button:active:not(:disabled) { background: var(--line); }
+select { appearance: none; padding-right: 28px; border-color: var(--edge); background: var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23808c85' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center; }
+select:hover:not(:disabled) { background-color: var(--hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
+.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 76%, var(--text)); }
+.primary:disabled { background: var(--line); color: var(--dim); opacity: 1; }
+.danger { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.plain { border-color: transparent; background: none; }
+input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dim { color: var(--dim); }
+
+#bar { display: flex; gap: 8px; padding: 14px 18px; }
+#query { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); font-size: 14px; }
+#query::placeholder { color: var(--dim); opacity: 1; }
+#bar button { height: 36px; }
+
+#note, #newer { display: flex; gap: 12px; align-items: center; margin: 0 18px 12px; padding: 9px 12px; border-radius: 8px;
+  background: var(--raised); border: 1px solid var(--line); -webkit-user-select: text; user-select: text; }
+#note.error { color: var(--bad); }
+#note span, #newer span { flex: 1; }
+
+#empty { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; padding: 24px; }
+#empty h1 { margin: 0; font-size: 22px; font-weight: 650; text-wrap: balance; }
+#empty p { margin: 0 0 12px; max-width: 46ch; color: var(--dim); text-wrap: pretty; }
+#empty div { display: flex; gap: 8px; }
+
+#list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#head { display: flex; gap: 16px; align-items: center; padding: 2px 18px 14px; }
+#cover { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; background: var(--hover); flex: none; }
+#head > div { flex: 1; min-width: 0; }
+#name { margin: 0 0 2px; font-size: 20px; line-height: 1.25; font-weight: 650; }
+#go { height: 38px; padding: 0 18px; font-size: 14px; }
+#progress { height: 3px; border-radius: 2px; margin: 0 18px; }
+#progress[aria-valuenow] { background: var(--line); }
+#progress i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .3s; }
+
+#tools { display: flex; align-items: center; gap: 4px; padding: 8px 18px; border-bottom: 1px solid var(--line); }
+#tools label { display: flex; align-items: center; gap: 12px; margin-right: 10px; }
+#tools button { height: 26px; padding: 0 10px; color: var(--dim); }
+#tools button[aria-pressed=true] { background: var(--hover); color: var(--text); font-weight: 600; }
+#tools .gap { flex: 1; }
+
+#rows { flex: 1; overflow-y: auto; margin: 0; padding: 4px 10px 12px; list-style: none; }
+.row { display: grid; grid-template-columns: 15px 38px minmax(0, 1fr) auto 44px; gap: 12px; align-items: center;
+  min-height: 52px; padding: 6px 8px; border-radius: 7px; content-visibility: auto; contain-intrinsic-height: 52px; }
+.row:hover, .row:focus-within { background: var(--hover); }
+.row img, .row .art { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; background: var(--line); }
+.no-art .row { grid-template-columns: 15px minmax(0, 1fr) auto 44px; }
+.no-art .art { display: none; }
+.pick { display: grid; }
+.pick > * { grid-area: 1 / 1; }
+.pick svg { visibility: hidden; width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.done .pick svg, .saved .pick svg { visibility: visible; }
+.done .pick input, .saved .pick input { visibility: hidden; }
+.row .title { font-size: 14px; }
+.why { margin-left: 4px; -webkit-user-select: text; user-select: text; }
+.row .time { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.row .side { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.row .side button { height: 26px; padding: 0 10px; }
+.row .more { opacity: 0; }
+.row:hover .more, .row:focus-within .more { opacity: 1; }
+.status { max-width: 250px; text-align: right; color: var(--dim); }
+.done .status { color: var(--accent); }
+.review .why { color: var(--warn); }
+.failed .why { color: var(--bad); }
+.meter { width: 84px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+#none { padding: 40px; text-align: center; color: var(--dim); }
+
+#foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--line); }
+#foot label { display: flex; align-items: center; gap: 7px; color: var(--dim); white-space: nowrap; }
+#foot label select { color: var(--text); }
+#foot label + label { margin-left: 8px; }
+#folder { flex: 0 1 auto; max-width: 260px; }
+#foot .gap { flex: 1; }
+#foot > .dim { white-space: nowrap; }
+
+dialog { width: min(600px, calc(100vw - 40px)); max-height: calc(100vh - 60px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--text); box-shadow: 0 18px 50px rgb(0 0 0 / .28); }
+dialog::backdrop { background: rgb(0 0 0 / .38); }
+dialog header { padding: 18px 20px 12px; }
+dialog h2 { margin: 0; font-size: 16px; font-weight: 650; }
+dialog header p { margin: 2px 0 0; color: var(--dim); }
+dialog footer { position: sticky; bottom: 0; background: var(--raised); display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
+.options { margin: 0; padding: 0 12px; list-style: none; max-height: 380px; overflow-y: auto; }
+.options li { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 7px; }
+.options li:hover { background: var(--hover); }
+.options li > div { flex: 1; min-width: 0; }
+.options button { height: 28px; }
+#version { margin: auto auto auto 0; -webkit-user-select: text; user-select: text; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 11px 20px; }
+.field > span, .field > div { min-width: 0; }
+.field small { display: block; font-size: 12px; color: var(--dim); text-wrap: pretty; }
+.field .act { display: flex; gap: 6px; flex: none; }
+
+@media (max-width: 760px) { .row { grid-template-columns: 15px 38px minmax(0, 1fr) auto; } .no-art .row { grid-template-columns: 15px minmax(0, 1fr) auto; } .row .time { display: none; } .status { max-width: 170px; } #folder { max-width: 130px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<form id="bar">
+  <input id="query" type="text" aria-label="Link or song name" placeholder="Paste a link or type a song name" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="open" class="primary">Open</button>
+  <button id="file" type="button" title="Open a .csv or .txt song list">Open file…</button>
+  <button id="listsBtn" type="button" hidden>Playlists</button>
+  <button id="settingsBtn" type="button">Settings</button>
+</form>
+
+<div id="note" role="status" hidden><span></span><button class="plain" type="button">Dismiss</button></div>
+
+<div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Download</button></div>
+
+<main id="empty">
+  <h1>Paste a Spotify link to start</h1>
+  <p>Public playlists, albums and single songs all work, with no login. So do YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
+  <div><button id="paste" class="primary">Paste link</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
+</main>
+
+<main id="list" hidden>
+  <div id="head">
+    <img id="cover" alt="">
+    <div><h1 id="name" class="clip"></h1><div id="meta" class="dim"></div></div>
+    <button id="reveal">Show folder</button>
+    <button id="go" class="primary"></button>
+  </div>
+  <div id="progress" role="progressbar" aria-label="Download progress"><i></i></div>
+  <div id="tools">
+    <label><input id="all" type="checkbox"><span id="picked"></span></label>
+    <span class="gap"></span>
+    <button class="plain" data-filter="all">All</button>
+    <button class="plain" data-filter="missing">Not saved</button>
+    <button class="plain" data-filter="problems">Problems</button>
+  </div>
+  <ul id="rows"></ul>
+  <div id="none" hidden>Every song is saved.</div>
+</main>
+
+<div id="foot">
+  <label>Format
+    <select id="format">
+      <option value="mp3">MP3</option><option value="m4a">M4A (AAC)</option><option value="opus">Opus</option>
+      <option value="flac">FLAC (large files)</option><option value="alac">ALAC (large files)</option>
+    </select></label>
+  <label>Source
+    <select id="source">
+      <option value="auto">Best match</option><option value="ytmusic">YouTube Music</option>
+      <option value="youtube">YouTube</option><option value="soundcloud">SoundCloud</option>
+    </select></label>
+  <span class="gap"></span>
+  <span class="dim">Save in</span><button id="folder" class="clip"></button>
+</div>
+
+<dialog id="chooser" aria-labelledby="chooserTitle">
+  <header><h2 id="chooserTitle">Choose the right version</h2><p id="chooserFor"></p></header>
+  <ul id="options" class="options"></ul>
+  <footer><button data-close>Cancel</button></footer>
+</dialog>
+
+<dialog id="lists" aria-labelledby="listsTitle">
+  <header><h2 id="listsTitle">Saved playlists</h2><p>Playlists you download are kept here. Removing one doesn't delete its songs.</p></header>
+  <ul id="saved" class="options"></ul>
+  <footer><button data-close>Close</button><button class="update primary">Get new songs</button></footer>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <header><h2 id="settingsTitle">Settings</h2></header>
+  <label class="field"><span>Appearance</span>
+    <select id="theme"><option value="auto">Same as Mac</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="field"><span>MP3 quality<small>Higher numbers make bigger files. The other formats ignore this.</small></span>
+    <select id="quality"><option value="best">Best (variable)</option><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option></select></label>
+  <label class="field"><span>Songs at once<small>Lower this if downloads start getting refused.</small></span>
+    <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+  <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
+  <label class="field"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
+  <div class="field"><div>Cookies file<small id="cookieText" class="clip"></small></div>
+    <div class="act"><button id="cookieClear">Remove</button><button id="cookiePick">Choose…</button></div></div>
+  <footer><span id="version" class="dim"></span><button class="primary" data-close>Done</button></footer>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const BUSY = new Set(["queued", "searching", "downloading", "converting"]);
+const SAVED = new Set(["done", "saved"]);
+const PROBLEM = new Set(["review", "failed"]);
+const LABEL = { queued: "Waiting", searching: "Finding match", converting: "Finishing", done: "Saved", saved: "Already saved" };
+const SOURCE = { ytmusic: "YouTube Music", youtube: "YouTube", soundcloud: "SoundCloud" };
+let api, settings = {}, home = "", generation = 0, rev = 0, filter = "all";
+let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false;
+
+const TICK = '<svg viewBox="0 0 15 15" aria-hidden="true"><path d="m2.5 8 3.5 3.5 6.5-8"/></svg>';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clock = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
+const songs = n => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`;
+const short = p => p === home ? "Home" : p.startsWith(home + "/") ? p.slice(home.length + 1) : p;
+const small = url => url.replace("ab67616d0000b273", "ab67616d00004851").replace(/=w\d+-h\d+/, "=w120-h120");
+const length = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
+
+function note(text, error) {
+  const show = text && text !== dismissed;
+  $("note").hidden = !show;
+  $("note").className = error ? "error" : "";
+  if ($("note").firstChild.textContent !== text) $("note").firstChild.textContent = text || "";
+}
+
+function buildRows() {
+  rows = {};
+  $("rows").classList.toggle("no-art", !tracks.some(t => t.cover));
+  $("rows").replaceChildren(...tracks.map(t => {
+    const li = el("li", "row"), pick = el("div", "pick"), check = el("input"), text = el("div"), side = el("div", "side");
+    const about = [t.artist, t.album].filter(Boolean).join(" · "), sub = el("div"), why = el("span", "why");
+    sub.append(el("span", "about", about), why);
+    check.type = "checkbox";
+    check.setAttribute("aria-label", `Download ${t.title}`);
+    check.onchange = () => { check.checked ? picked.add(t.id) : picked.delete(t.id); summary(); };
+    pick.innerHTML = TICK; pick.append(check);
+    const art = el(t.cover ? "img" : "div", "art");
+    if (t.cover) { art.loading = "lazy"; art.alt = ""; art.src = small(t.cover); }
+    text.append(el("div", "title clip", t.title), sub);
+    li.append(pick, art, text, side, el("div", "time", clock(t.duration)));
+    rows[t.id] = { li, check, side, sub, why };
+    return li;
+  }));
+}
+
+function paint(id) {
+  const s = state[id], { li, check, side, sub, why } = rows[id], busy = BUSY.has(s.status), problem = PROBLEM.has(s.status);
+  li.className = `row ${s.status}`;
+  if (SAVED.has(s.status)) picked.delete(id);
+  check.checked = picked.has(id);
+  check.disabled = info.running || SAVED.has(s.status);
+  sub.className = problem ? "dim" : "dim clip"; // a reason may wrap, a name may not
+  why.textContent = problem ? ` ${s.message}` : "";
+  if (s.status === "downloading") {
+    let fill = side.querySelector(".meter i");
+    if (!fill) { const m = el("div", "meter"); fill = el("i"); m.append(fill); side.replaceChildren(m); }
+    fill.style.transform = `scaleX(${s.progress})`;
+    return;
+  }
+  const parts = [], text = LABEL[s.status];
+  if (!busy && !info.running) {
+    if (problem || SAVED.has(s.status)) {
+      const b = el("button", problem ? "" : "more", problem ? "Choose…" : "Wrong song?");
+      b.onclick = () => choose(id); parts.push(b);
+    }
+    if (SAVED.has(s.status)) { const b = el("button", "more", "Show"); b.onclick = () => api.reveal(id); parts.push(b); }
+  }
+  if (text) {
+    const label = el("span", "status clip", text);
+    label.title = s.matched ? `Matched with ${s.matched}` : text;
+    parts.push(label);
+  }
+  side.replaceChildren(...parts);
+}
+
+const shown = id => filter === "all" || (filter === "missing" ? !SAVED.has(state[id].status) : PROBLEM.has(state[id].status));
+const selectable = () => tracks.map(t => t.id).filter(id => shown(id) && !SAVED.has(state[id].status));
+
+function summary() {
+  const all = tracks.map(t => state[t.id].status), count = set => all.filter(s => set.has(s)).length;
+  const saved = count(SAVED), problems = count(PROBLEM), open = tracks.length - saved;
+  const send = !open && settings.apple_music;
+  const go = $("go"), total = tracks.reduce((n, t) => n + t.duration, 0);
+  if (info.running) {
+    const left = [...batch].filter(id => BUSY.has(state[id].status)).length, done = batch.size - left;
+    go.textContent = stopping ? "Aborting…" : "Abort"; go.disabled = stopping; go.className = "danger";
+    $("meta").textContent = left ? `${done} of ${songs(batch.size)} finished` : settings.apple_music ? "Adding to Apple Music…" : "Finishing…";
+    const part = [...batch].reduce((n, id) => n + (BUSY.has(state[id].status) ? state[id].progress * .9 : 1), 0);
+    const share = batch.size ? part / batch.size : 0;
+    $("progress").firstChild.style.transform = `scaleX(${share})`;
+    $("progress").setAttribute("aria-valuenow", Math.round(share * 100));
+  } else {
+    stopping = false;
+    go.className = "primary"; go.disabled = info.loading || !(picked.size || send);
+    go.textContent = picked.size ? `Download ${songs(picked.size)}` : open ? "Select songs" : send ? "Add to Music" : "All saved";
+    $("meta").textContent = [songs(tracks.length), total && length(total), saved && `${saved.toLocaleString()} saved`,
+      problems && `${problems} to check`, info.skipped && `${info.skipped} left out (repeats or unavailable)`].filter(Boolean).join(" · ");
+    $("progress").firstChild.style.transform = "scaleX(0)";
+    $("progress").removeAttribute("aria-valuenow");
+  }
+  $("picked").textContent = picked.size ? `${picked.size.toLocaleString()} selected` : "Select all";
+  if (filter === "problems" && !problems) filter = "all";
+  const can = selectable(), chosen = can.filter(id => picked.has(id)).length;
+  $("all").checked = chosen > 0 && chosen === can.length;
+  $("all").indeterminate = chosen > 0 && chosen < can.length;
+  $("all").disabled = info.running || !can.length;
+  let visible = 0;
+  for (const t of tracks) {
+    const show = shown(t.id);
+    rows[t.id].li.hidden = !show; visible += show;
+  }
+  $("none").hidden = visible > 0; $("rows").hidden = !visible;
+  document.querySelectorAll("[data-filter]").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.filter === filter);
+    if (b.dataset.filter === "problems") { b.hidden = !problems; b.textContent = `Problems (${problems})`; }
+  });
+}
+
+function showSettings() {
+  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
+  for (const k of ["lyrics", "apple_music"]) $(k).checked = settings[k];
+  $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
+  $("cookieText").textContent = settings.cookies ? short(settings.cookies) : "Only needed if YouTube refuses downloads or a song is age-restricted.";
+  $("cookieClear").hidden = !settings.cookies;
+}
+
+function showPlaylists(lists) {
+  if (JSON.stringify(lists) === JSON.stringify(playlists)) return;
+  playlists = lists;
+  $("listsBtn").hidden = document.querySelector("#empty .update").hidden = !lists.length;
+  if (!lists.length) $("lists").close();
+  $("saved").replaceChildren(...lists.map(p => {
+    const li = el("li"), name = el("div", "clip", p.name), open = el("button", "", "Open"), remove = el("button", "plain", "Remove");
+    name.title = p.name;
+    open.setAttribute("aria-label", `Open ${p.name}`); remove.setAttribute("aria-label", `Remove ${p.name}`);
+    open.onclick = () => { $("lists").close(); load(p.link); };
+    remove.onclick = () => api.forget(p.link);
+    li.append(name, remove, open);
+    return li;
+  }));
+}
+
+async function tick() {
+  const was = info.running, wasLoading = info.loading, r = await api.poll(generation, rev);
+  const skipped = r.collection ? r.collection.skipped : info.skipped;
+  info = { ...r, skipped };
+  $("open").textContent = r.loading ? "Cancel" : "Open";
+  showPlaylists(r.playlists);
+  $("open").disabled = r.running && !r.loading;
+  for (const b of [$("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
+  for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
+  if (r.update && !later && $("newer").hidden) { $("newer").firstChild.textContent = `Version ${r.update} is available.`; $("newer").hidden = false; }
+  if (r.loading) note(r.step || "Loading songs…");
+  else note(r.error || r.notice || "", !!r.error);
+
+  if (r.collection) {
+    const c = r.collection;
+    $("chooser").close();
+    generation = r.generation; rev = 0; filter = "all"; tracks = c.tracks; state = r.changes; batch.clear();
+    picked = new Set(c.kind === "search" ? [] : tracks.map(t => t.id).filter(id => !c.skip.includes(id)));
+    $("name").textContent = $("name").title = c.name;
+    $("cover").hidden = !c.cover || c.kind === "search"; if (c.cover) $("cover").src = c.cover;
+    $("empty").hidden = true; $("list").hidden = false; $("query").value = ""; $("open").className = "";
+    buildRows(); $("rows").scrollTop = 0;
+  } else if (tracks.length) Object.assign(state, r.changes);
+
+  if (tracks.length) {
+    const changed = Object.keys(r.changes);
+    if (r.running) changed.forEach(id => { if (BUSY.has(state[id].status)) batch.add(id); });
+    (r.collection || was !== r.running ? tracks.map(t => t.id) : changed).forEach(paint);
+    if (r.collection || changed.length || was !== r.running || wasLoading !== r.loading) summary();
+    if (r.collection) $("go").focus();
+    rev = r.rev;
+  }
+}
+
+async function loop() {
+  try { await tick(); } catch (e) { console.error(e); }
+  setTimeout(loop, 250);
+}
+
+function load(text) { if (text.trim()) { dismissed = ""; api.open(text.trim()); } }
+
+async function choose(id) {
+  const t = tracks.find(t => t.id === id), list = $("options"), dialog = $("chooser");
+  $("chooserFor").textContent = `${t.title} by ${t.artist}${t.duration ? `, ${clock(t.duration)}` : ""}`;
+  list.replaceChildren(el("li", "dim", "Searching…"));
+  dialog.dataset.id = id; dialog.showModal();
+  const r = await api.candidates(id);
+  if (!dialog.open || dialog.dataset.id !== id) return;
+  if (r.error || !r.results.length) { list.replaceChildren(el("li", "dim", r.error || "Nothing found.")); return; }
+  list.replaceChildren(...r.results.map((c, i) => {
+    const li = el("li"), text = el("div"), listen = el("button", "plain", "Listen"), use = el("button", "", "Use this");
+    const off = t.duration && c.duration ? Math.round(c.duration - t.duration) : 0;
+    const gap = Math.abs(off) > 3 ? ` (${Math.abs(off) < 60 ? `${Math.abs(off)} sec` : length(Math.abs(off))} ${off > 0 ? "longer" : "shorter"})` : "";
+    const title = el("div", "clip", c.title); title.title = c.title;
+    text.append(title, el("div", "dim clip", `${c.artists.join(", ")} · ${SOURCE[c.source]} · ${clock(c.duration)}${gap}`));
+    listen.onclick = () => api.listen(id, i);
+    use.onclick = () => { dialog.close(); batch = new Set([id]); dismissed = ""; api.choose(id, i); };
+    li.append(text, listen, use);
+    return li;
+  }));
+}
+
+function wire() {
+  $("bar").onsubmit = e => { e.preventDefault(); info.loading ? api.cancel_open() : load($("query").value); };
+  $("query").addEventListener("paste", () => setTimeout(() => { if (/^(https?:\/\/|spotify:)\S+$/.test($("query").value.trim())) load($("query").value); }));
+  $("paste").onclick = async () => { const t = await api.paste(); $("query").value = t.trim().split("\n")[0]; /^(https?:\/\/|spotify:)/.test(t.trim()) ? load($("query").value) : $("query").focus(); };
+  $("file").onclick = () => { dismissed = ""; api.pick_list(); };
+  $("note").lastChild.onclick = () => { dismissed = $("note").firstChild.textContent; note(""); };
+  document.querySelectorAll("#newer button").forEach(b => b.onclick = () => { later = true; $("newer").hidden = true; if (b.className === "primary") api.get_update(); });
+  $("go").onclick = () => {
+    if (info.running) { stopping = true; api.stop(); summary(); return; }
+    dismissed = ""; batch = new Set(picked); api.download(tracks.map(t => t.id).filter(id => picked.has(id)));
+  };
+  $("reveal").onclick = () => api.reveal();
+  $("all").onchange = () => { selectable().forEach(id => $("all").checked ? picked.add(id) : picked.delete(id)); tracks.forEach(t => paint(t.id)); summary(); };
+  document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; summary(); });
+  document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+  const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
+  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
+  for (const k of ["lyrics", "apple_music"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  $("folder").onclick = () => save(api.pick_folder());
+  $("cookiePick").onclick = () => save(api.pick_cookies());
+  $("cookieClear").onclick = () => save(api.update({ cookies: "" }));
+  $("listsBtn").onclick = () => $("lists").showModal();
+  document.querySelectorAll(".update").forEach(b => b.onclick = () => { $("lists").close(); dismissed = ""; api.update_all(); });
+  $("settingsBtn").onclick = () => $("settings").showModal();
+}
+
+window.addEventListener("pywebviewready", async () => {
+  api = window.pywebview.api;
+  const r = await api.init();
+  settings = r.settings; home = r.home; $("version").textContent = `v${r.version} · © 2026 Azure Innovation by Benjamin Zheng`;
+  wire(); showSettings(); $("query").focus(); loop();
+}, { once: true });
+</script>
+</body>
+</html>

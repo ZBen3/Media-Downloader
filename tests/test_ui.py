@@ -1,0 +1,101 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+
+
+@pytest.fixture(scope="module")
+def page():
+    r = subprocess.run([sys.executable, str(ROOT / "tests" / "ui_probe.py")], cwd=ROOT, capture_output=True,
+                       text=True, timeout=60, env=os.environ | {"PYTHONPATH": str(ROOT)})
+    assert r.returncode == 0 and r.stdout, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_failure_reason_is_readable_in_full(page):
+    assert "Add a cookies file in Settings to get it." in page["plain"]["bad_text"]
+    assert not page["plain"]["bad_cut_off"]
+
+
+def test_download_is_the_only_main_button_once_a_list_is_open(page):
+    assert not page["plain"]["open_is_primary"]
+    assert page["plain"]["go"] == "Download 3 songs"
+
+
+def test_keyboard_focus_moves_to_download_after_loading(page):
+    assert page["plain"]["focused"] == "go"
+
+
+def test_saved_songs_have_no_empty_checkbox(page):
+    assert page["plain"]["new_checkbox_visible"]
+    assert not page["plain"]["have_checkbox_visible"]
+
+
+def test_cover_column_only_when_there_are_covers(page):
+    assert not page["plain"]["art_shown"]
+    assert page["covers"]["art_shown"]
+
+
+def test_summary_line(page):
+    assert page["plain"]["meta"] == "4 songs · 1 hr 7 min · 1 saved · 2 to check"
+
+
+def test_progress_is_announced(page):
+    assert page["plain"]["progress_role"] == "progressbar"
+
+
+def test_nothing_spills_out_of_the_smallest_window(page):
+    assert not page["plain"]["overflow"]
+
+
+def test_only_the_reason_is_coloured(page):
+    assert page["plain"]["artist_matches_other_rows"]
+
+
+def test_download_waits_while_another_list_loads(page):
+    assert page["loading"]["go_disabled"]
+
+
+def test_saved_songs_can_still_be_sent_to_music(page):
+    assert page["all_saved"] == {"go": "Add to Music", "go_disabled": False}
+
+
+def test_select_all_only_touches_visible_songs(page):
+    assert page["select_all_in_problems"] == "bad,odd"
+
+
+def test_a_list_file_can_be_opened_at_any_time(page):
+    assert page["file_button"]
+
+
+def test_saved_playlists_window(page):
+    p = page["playlists"]
+    assert "Road Trip" in p["shown"] and p["focused_inside"]
+    assert p["updated"] == 1 and p["closed"]
+
+
+def test_left_out_songs_start_unticked(page):
+    assert page["covers"]["picked"] == "bad,odd"
+
+
+def test_abort_button_stands_out_while_downloading(page):
+    assert page["running"] == {"go": "Abort", "red": True, "disabled": False}
+
+
+def test_dark_and_light_can_be_chosen(page):
+    assert page["dark"] == {"page": "rgb(21, 24, 22)", "title_bar": "NSAppearanceNameDarkAqua"}
+    assert page["light"] == {"page": "rgb(247, 248, 247)", "title_bar": "NSAppearanceNameAqua"}
+
+
+def test_version_is_shown_in_settings(page):
+    assert page["plain"]["version"] == "v9.8 · © 2026 Azure Innovation by Benjamin Zheng"
+
+
+def test_new_version_is_offered_once(page):
+    assert "Version 9.9 is available." in page["plain"]["newer"]
+    assert page["newer"] == {"opened": 1, "still_shown": False}

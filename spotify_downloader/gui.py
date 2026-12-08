@@ -1,0 +1,287 @@
+"""The app window. The page in ui/index.html calls the public methods of Api."""
+
+import logging
+import os
+import subprocess
+import threading
+import webbrowser
+from dataclasses import asdict, replace
+from importlib.resources import files as resources
+from pathlib import Path
+
+import webview
+
+from . import __version__, spotify, updates
+from .engine import Engine
+from .load import load
+from .settings import Settings, load_playlists, save_playlists
+from .sources import SourceError
+
+log = logging.getLogger(__name__)
+
+
+class Api:
+    def __init__(self):
+        self._window = None
+        self._settings = Settings.load()
+        self._engine: Engine | None = None
+        self._generation = 0  # goes up whenever a different list is shown
+        self._playlists = load_playlists()
+        self._loading = self._updating = False
+        self._error = self._report = self._step = self._update = ""
+        self._cancel_load = threading.Event()
+        self._lock = threading.Lock()
+
+    # --- State ---
+
+    def init(self) -> dict:
+        return {"settings": asdict(self._settings), "home": str(Path.home()), "version": __version__}
+
+    def poll(self, generation: int, rev: int) -> dict:
+        """Everything that changed since the page last asked."""
+        with self._lock:
+            e, new = self._engine, generation != self._generation
+            out = {"generation": self._generation, "loading": self._loading,
+                   "error": self._error, "step": self._step, "update": self._update,
+                   "running": self._updating, "notice": self._report,
+                   "playlists": [{"link": link, "name": p["name"]} for link, p in self._playlists.items()]}
+        if e:
+            out |= {"running": self._updating or e.running, "notice": self._report or e.notice, "folder": str(e.folder),
+                    "rev": e.rev, "changes": e.changes(-1 if new else rev)}
+            if new:
+                c = e.collection
+                out["collection"] = {
+                    "name": c.name, "kind": c.kind, "cover": c.cover, "skipped": c.skipped,
+                    "skip": self._playlists.get(c.link, {}).get("skip", []),
+                    "tracks": [{"id": t.id, "title": t.title, "artist": t.artist, "album": t.album,
+                                "cover": t.cover, "duration": t.duration} for t in c.tracks],
+                }
+        return out
+
+    def _check_for_update(self) -> None:
+        self._update = updates.newer()
+
+    def get_update(self) -> None:
+        webbrowser.open(updates.PAGE)
+
+    # --- Loading ---
+
+    def _busy(self) -> bool:
+        return self._loading or self._updating or bool(self._engine and self._engine.running)
+
+    def open(self, text: str) -> None:
+        with self._lock:
+            if self._busy():
+                return
+            self._loading, self._error, self._report, self._step = True, "", "", ""
+            self._cancel_load = threading.Event()
+        threading.Thread(target=self._load, args=(text, self._cancel_load), daemon=True).start()
+
+    def _read(self, text: str, cancel: threading.Event, settings: Settings, name: str = "") -> tuple[Engine | None, Exception | None]:
+        """The songs behind a link, or why they can't be had. `name` overrides the list's own."""
+        try:
+            found = load(text, settings.cookies, cancel.is_set)
+            found.name = name or found.name
+            return Engine(found, settings), None
+        except (SourceError, spotify.SpotifyError) as e:
+            return None, e
+        except Exception as e:
+            log.exception("could not load")
+            return None, SourceError(f"Something went wrong: {e}"[:300])
+
+    def _load(self, text: str, cancel: threading.Event) -> None:
+        engine, error = self._read(text, cancel, self._settings)
+        with self._lock:
+            if cancel.is_set():  # the window has moved on
+                return
+            if engine:
+                self._engine = engine
+                self._generation += 1
+                if all(s.status == "saved" for s in engine.states.values()):
+                    self._remember([])
+            self._loading = False
+            self._error = str(error or "")
+
+    def cancel_open(self) -> None:
+        with self._lock:
+            self._cancel_load.set()
+            self._loading = self._updating = False
+
+    def paste(self) -> str:
+        from AppKit import NSPasteboard, NSPasteboardTypeString
+        return NSPasteboard.generalPasteboard().stringForType_(NSPasteboardTypeString) or ""
+
+    # --- Saved playlists ---
+
+    def _remember(self, ids: list[str]) -> None:
+        """Save the open playlist for update_all. Call with the lock held."""
+        e = self._engine
+        left_out = [i for i, s in e.states.items() if s.status == "idle" and i not in ids]
+        # Taking a few songs from a long playlist isn't asking for the rest of it.
+        if e.collection.link and len(left_out) <= len(e.states) / 2:
+            self._playlists[e.collection.link] = {"name": e.collection.name, "folder": e.settings.folder,
+                                                  "format": e.settings.format, "skip": left_out}
+            self._save_playlists()
+
+    def _save_playlists(self) -> None:
+        try:
+            save_playlists(self._playlists)
+        except OSError:
+            log.exception("could not save the playlists")
+
+    def forget(self, link: str) -> None:
+        with self._lock:
+            self._playlists.pop(link, None)
+            self._save_playlists()
+
+    def update_all(self) -> None:
+        """Download what's new in every saved playlist, one playlist at a time."""
+        with self._lock:
+            if self._busy() or not self._playlists:
+                return
+            self._updating, self._error, self._report = True, "", ""
+            self._cancel_load = threading.Event()
+        threading.Thread(target=self._update_all, args=(self._cancel_load, list(self._playlists.items())), daemon=True).start()
+
+    def _update_all(self, cancel: threading.Event, playlists: list[tuple[str, dict]]) -> None:
+        new, notes = 0, []
+        for n, (link, p) in enumerate(playlists, 1):
+            with self._lock:
+                if cancel.is_set():
+                    return
+                self._loading, self._step = True, f"Checking {p['name']} ({n} of {len(playlists)})…"
+            engine, error = self._read(link, cancel, replace(self._settings, folder=p["folder"], format=p["format"]), p["name"])
+            ids = [i for i, s in engine.states.items() if s.status != "saved" and i not in p["skip"]] if engine else []
+            with self._lock:
+                if cancel.is_set():
+                    return
+                self._loading = False
+                if ids:
+                    self._engine = engine
+                    self._generation += 1
+                    engine.start(ids)
+            if error:
+                notes.append(f"Couldn't check {p['name']}: {error}")
+            elif engine.collection.notice:  # new songs may be in the part that can't be read
+                notes.append(f"{p['name']}: {engine.collection.notice}")
+            if ids:
+                engine.wait()
+                done = [engine.states[i].status for i in ids]
+                new += done.count("done")
+                if check := done.count("review") + done.count("failed"):
+                    notes.append(f"{check} to check in {p['name']}.")
+                if engine.notice:
+                    notes.append(f"{p['name']}: {engine.notice}")
+                if engine.cancelled:  # blocked: the next playlist would be too
+                    break
+        with self._lock:
+            if cancel.is_set():
+                return
+            self._updating = False
+            e, s = self._engine, self._settings
+            if e and (e.settings.folder, e.settings.format) != (s.folder, s.format):
+                e.prepare(s)  # what's shown has to match the settings shown below it
+            self._report = " ".join([f"{new} new song{'s' * (new != 1)} saved." if new else "No new songs.", *notes])
+
+    # --- Downloading ---
+
+    def download(self, ids: list[str]) -> None:
+        with self._lock:
+            if self._engine and not self._busy():  # a loading list would replace this one
+                self._error = self._report = ""
+                self._engine.prepare(self._settings)
+                self._remember(ids)
+                self._engine.start(ids)
+
+    def stop(self) -> None:
+        self.cancel_open()
+        if self._engine:
+            self._engine.cancel()
+
+    def candidates(self, id: str) -> dict:
+        try:
+            return {"results": [asdict(c) for c in self._engine.candidates(id)]}
+        except SourceError as e:
+            return {"error": str(e)}
+
+    def choose(self, id: str, index: int) -> None:
+        with self._lock:
+            if not self._busy():
+                self._error = self._report = ""
+                self._engine.choose(id, index)
+
+    def listen(self, id: str, index: int) -> None:
+        url = self._engine._found[id][index].url
+        if url.startswith("https://"):
+            webbrowser.open(url)
+
+    # --- Settings and files ---
+
+    def update(self, values: dict) -> dict:
+        self._settings.update(values)
+        self._settings.save()
+        show_theme(self._settings.theme)
+        if self._engine:
+            self._engine.prepare(self._settings)
+        return asdict(self._settings)
+
+    def _dialog(self, kind, **options) -> str:
+        chosen = self._window.create_file_dialog(kind, **options)
+        return (chosen if isinstance(chosen, str) else chosen[0]) if chosen else ""
+
+    def pick_folder(self) -> dict:
+        start = self._settings.folder if os.path.isdir(self._settings.folder) else str(Path.home())
+        folder = self._dialog(webview.FileDialog.FOLDER, directory=start)
+        return self.update({"folder": folder} if folder else {})
+
+    def pick_cookies(self) -> dict:
+        path = self._dialog(webview.FileDialog.OPEN, file_types=("Cookies file (*.txt)",))
+        return self.update({"cookies": path} if path else {})
+
+    def pick_list(self) -> None:
+        if path := self._dialog(webview.FileDialog.OPEN, file_types=("Song list (*.csv;*.txt)",)):
+            self.open(path)
+
+    def reveal(self, id: str = "") -> None:
+        if not self._engine:
+            return
+        path = self._engine.states[id].path if id else ""
+        if path and os.path.exists(path):
+            subprocess.run(["open", "-R", path])
+        else:
+            folder = self._engine.folder
+            subprocess.run(["open", str(folder if folder.is_dir() else folder.parent)])
+
+    def _closing(self) -> None:
+        self.cancel_open()
+        if self._engine:
+            self._engine.cancel()
+            self._engine.wait(5)  # let running jobs remove their temporary files
+
+
+def show_theme(theme: str) -> None:
+    """Make the title bar and the page light, dark, or ("auto") like the rest of the Mac."""
+    from AppKit import NSAppearance, NSApplication
+    from PyObjCTools import AppHelper
+    name = {"light": "NSAppearanceNameAqua", "dark": "NSAppearanceNameDarkAqua"}.get(theme)
+    AppHelper.callAfter(NSApplication.sharedApplication().setAppearance_, NSAppearance.appearanceNamed_(name) if name else None)
+
+
+def _eject_installer() -> None:
+    """After installing from the disk image, put the image away."""
+    if os.environ.get("RESOURCEPATH", "").startswith("/Applications/"):
+        for volume in Path("/Volumes").glob("Spotify Downloader*"):
+            subprocess.run(["hdiutil", "detach", str(volume)], capture_output=True, timeout=10)
+
+
+def run() -> None:
+    logging.basicConfig(level=logging.WARNING)
+    threading.Thread(target=_eject_installer, daemon=True).start()
+    api = Api()
+    threading.Thread(target=api._check_for_update, daemon=True).start()
+    show_theme(api._settings.theme)
+    html = (resources("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
+    api._window = webview.create_window("Spotify Downloader", html=html, js_api=api,
+                                        width=900, height=720, min_size=(620, 440))
+    api._window.events.closing += api._closing
+    webview.start()
