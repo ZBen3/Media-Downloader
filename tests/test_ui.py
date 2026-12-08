@@ -152,3 +152,8 @@ def test_progress_bar_says_how_many_songs_are_finished(page):
 
 def test_apple_music_is_only_offered_on_a_mac(page):
     assert page["music"] is not MAC
+
+
+@pytest.mark.skipif(MAC, reason="needs Windows")
+def test_paste_reads_the_windows_clipboard(page):
+    assert page["paste"] == ["https://open.spotify.com/track/1", ""]

@@ -102,9 +102,10 @@ picture("updated")
 close()
 
 # Only tells us something if it works: YouTube often refuses computers in data centers.
-r = subprocess.run([APP / "python.exe", "-m", "spotify_downloader", "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "-o", "songs"],
-                   env=env | {"PYTHONIOENCODING": "utf-8"}, capture_output=True, encoding="utf-8", timeout=300)
-print("A real download:", r.returncode, r.stdout, r.stderr[-1500:], [str(p) for p in Path("songs").rglob("*")])
+for source in ("youtube", "soundcloud"):
+    r = subprocess.run([APP / "pythonw.exe", "-m", "spotify_downloader", "Monkeys Spinning Monkeys Kevin MacLeod", "-s", source, "-o", source],
+                       env=env | {"PYTHONIOENCODING": "utf-8"}, capture_output=True, encoding="utf-8", timeout=300)
+    print("A real download from", source, r.returncode, r.stdout, r.stderr[-1500:], [(str(p), p.stat().st_size) for p in Path(source).rglob("*")])
 
 subprocess.run([APP / "unins000.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES"], check=True, timeout=120)
 until(lambda: not APP.exists() and not LINK.exists(), "uninstalling removes everything", 60)

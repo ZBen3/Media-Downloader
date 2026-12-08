@@ -2,6 +2,7 @@
 Run by test_ui.py in its own process, because a web view needs the main thread."""
 
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -263,6 +264,12 @@ def main():
                                 "go_disabled": window.evaluate_js("document.getElementById('go').disabled")}
             out["music"] = window.evaluate_js("document.getElementById('music').hidden")
             if not MAC:
+                real = gui.Api()
+                real._window, out["paste"] = window, []
+                for text in ("https://open.spotify.com/track/1", ""):
+                    subprocess.run(["powershell", "-NoProfile", "-Command", f"Set-Clipboard '{text}'" if text else "Set-Clipboard $null"], check=True)
+                    out["paste"].append(real.paste())
+                gui.bounce()
                 return
             site = HTTPServer(("127.0.0.1", 0), Outside)
             threading.Thread(target=site.serve_forever, daemon=True).start()
