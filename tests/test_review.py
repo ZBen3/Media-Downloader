@@ -18,8 +18,8 @@ def api(tmp_path, offline, monkeypatch):  # noqa: F811
     return gui.Api()
 
 
-def until(check):
-    for _ in range(300):
+def until(check, seconds=3):
+    for _ in range(seconds * 100):
         if check():
             return
         time.sleep(0.01)
@@ -245,4 +245,4 @@ def test_previews_are_never_downloaded(tmp_path, monkeypatch, prefer):
 
 
 def test_window_is_told_the_version(api):
-    assert api.init()["version"] == "1.6"
+    assert api.init()["version"] == "1.61"

@@ -46,6 +46,12 @@ echo "==> Checking that the app starts"
 echo "==> Building the disk image"
 "$VENV/bin/dmgbuild" -s dmg_settings.py "$NAME" "$NAME.new.dmg" > /dev/null
 mv -f "$NAME.new.dmg" "$NAME.dmg"
+rm -f "$NAME.dmg.sig"
+if [ -f "$HOME/.config/spotify-downloader/signing-key.pem" ]; then
+    "$VENV/bin/python" sign.py "$NAME.dmg"
+else
+    echo "No signing key, so the app won't install this build as an update."
+fi
 rm -f build.log
 
 du -sh "$APP" "$NAME.dmg"

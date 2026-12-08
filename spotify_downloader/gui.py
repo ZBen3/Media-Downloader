@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 import webbrowser
 from dataclasses import asdict, replace
 from importlib.resources import files as resources
@@ -28,7 +29,7 @@ class Api:
         self._generation = 0  # goes up whenever a different list is shown
         self._playlists = load_playlists()
         self._loading = self._login = self._updating = False
-        self._login_error = self._error = self._report = self._step = self._update = ""
+        self._login_error = self._error = self._report = self._step = self._update = self._update_step = ""
         self._ask: str | None = None  # set when a login would help: the link to open after it, if any
         self._cancel_load, self._cancel_login = threading.Event(), threading.Event()
         self._login_port = threading.Lock()  # only one login can listen for the browser
@@ -44,7 +45,7 @@ class Api:
         with self._lock:
             e, new = self._engine, generation != self._generation
             out = {"generation": self._generation, "loading": self._loading,
-                   "error": self._error, "step": self._step, "update": self._update,
+                   "error": self._error, "step": self._step, "update": self._update, "update_step": self._update_step,
                    "account": account.logged_in(), "login": self._login, "login_error": self._login_error,
                    "ask_login": self._ask is not None and not account.logged_in(),
                    "running": self._updating, "notice": self._report,
@@ -66,7 +67,31 @@ class Api:
         self._update = updates.newer()
 
     def get_update(self) -> None:
-        webbrowser.open(updates.PAGE)
+        with self._lock:
+            if self._update_step:
+                return
+            self._update_step = f"Downloading version {self._update}…"
+        threading.Thread(target=self._install, args=(self._update,), daemon=True).start()
+
+    def _install(self, version: str) -> None:
+        def progress(share: float) -> None:
+            self._update_step = f"Downloading version {version}… {int(share * 10) * 10}%" if share < 1 else f"Checking version {version}…"
+
+        try:
+            with updates.prepared(version, progress) as new:
+                while self._busy():
+                    self._update_step = f"Version {version} is ready. The app will restart when it has finished."
+                    time.sleep(0.5)
+                old = updates.swap(new)
+            updates.reopen(old)
+        except Exception:
+            log.exception("could not install the update")
+            with self._lock:
+                self._update_step = ""
+                self._error = "The app couldn't update itself. You can download the new version from the page that just opened."
+            webbrowser.open(updates.PAGE)
+            return
+        self._window.destroy()
 
     # --- Loading ---
 

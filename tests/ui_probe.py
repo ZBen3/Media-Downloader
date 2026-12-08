@@ -24,7 +24,7 @@ class FakeApi:
     skip = []
     updated = got = logins = 0
     account = False
-    notice = ""
+    notice = update_step = ""
     generation = 1
     running = False
     loading = False
@@ -46,9 +46,10 @@ class FakeApi:
 
     def get_update(self):
         self.got += 1
+        self.update_step = "Downloading version 9.9… 40%"
 
     def poll(self, generation, rev):
-        out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9", "account": self.account, "login": False, "login_error": "",
+        out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9", "update_step": self.update_step, "account": self.account, "login": False, "login_error": "",
                "running": self.running, "notice": self.notice, "ask_login": bool(self.notice), "folder": "/x", "rev": 1, "changes": {},
                "step": "", "playlists": [{"link": "a", "name": "Road Trip"}]}
         if generation != self.generation:
@@ -133,7 +134,12 @@ def main():
             out["login"] += [api.logins, window.evaluate_js(button)]
             window.evaluate_js("document.querySelector('#newer .primary')?.click()")
             time.sleep(0.6)
-            out["newer"] = {"opened": api.got, "still_shown": window.evaluate_js("document.getElementById('newer')?.checkVisibility()")}
+            out["newer"] = {"opened": api.got, "text": window.evaluate_js("document.getElementById('newer').innerText.trim()")}
+            api.update_step = ""
+            time.sleep(0.6)
+            window.evaluate_js("document.querySelector('#newer .plain').click()")
+            time.sleep(0.6)
+            out["newer"]["hidden_by_not_now"] = window.evaluate_js("document.getElementById('newer').hidden")
             api.covers, api.skip, api.generation = True, ["new"], 2
             wait_for("generation === 2")
             out["covers"] = {"art_shown": window.evaluate_js(PROBES["art_shown"]),

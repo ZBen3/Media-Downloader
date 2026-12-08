@@ -96,9 +96,9 @@ def test_version_is_shown_in_settings(page):
     assert page["plain"]["version"] == "v9.8 · © 2026 Azure Innovation by Benjamin Zheng"
 
 
-def test_new_version_is_offered_once(page):
+def test_new_version_is_offered(page):
     assert "Version 9.9 is available." in page["plain"]["newer"]
-    assert page["newer"] == {"opened": 1, "still_shown": False}
+    assert page["newer"] == {"opened": 1, "text": "Downloading version 9.9… 40%", "hidden_by_not_now": True}
 
 
 def test_login_button(page):

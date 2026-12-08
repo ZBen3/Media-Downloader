@@ -142,7 +142,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 
 <div id="note" role="status" hidden><span></span><button id="ask" type="button" hidden>Log in</button><button class="plain" type="button">Dismiss</button></div>
 
-<div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Download</button></div>
+<div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Update</button></div>
 
 <main id="empty">
   <h1>Paste a Spotify link to start</h1>
@@ -381,7 +381,10 @@ async function tick() {
   $("open").disabled = r.running && !r.loading;
   for (const b of [$("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
   for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
-  if (r.update && !later && $("newer").hidden) { $("newer").firstChild.textContent = `Version ${r.update} is available.`; $("newer").hidden = false; }
+  const news = r.update_step || `Version ${r.update} is available.`;
+  $("newer").hidden = !r.update || later;
+  if ($("newer").firstChild.textContent !== news) $("newer").firstChild.textContent = news;
+  document.querySelectorAll("#newer button").forEach(b => b.hidden = !!r.update_step);
   showAccount(r);
   if (r.loading) note(r.step || "Loading songs…");
   else if (r.login) note(LOGIN);
@@ -443,7 +446,7 @@ function wire() {
   $("startLogin").onclick = () => { dismissed = ""; api.log_in(); };
   $("file").onclick = () => { dismissed = ""; api.pick_list(); };
   $("note").lastChild.onclick = () => { dismissed = $("note").firstChild.textContent; note(""); };
-  document.querySelectorAll("#newer button").forEach(b => b.onclick = () => { later = true; $("newer").hidden = true; if (b.className === "primary") api.get_update(); });
+  document.querySelectorAll("#newer button").forEach(b => b.onclick = () => { if (b.className === "primary") { dismissed = ""; api.get_update(); } else later = $("newer").hidden = true; });
   $("go").onclick = () => {
     if (info.running) { stopping = true; api.stop(); summary(); return; }
     dismissed = ""; batch = new Set(picked); api.download(tracks.map(t => t.id).filter(id => picked.has(id)));

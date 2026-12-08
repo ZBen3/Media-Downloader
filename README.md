@@ -25,7 +25,7 @@ This project isn't connected to Spotify. You only need to log in to Spotify for 
 - **Playlist file:** each playlist or album folder gets an `.m3u8` file, so players such as VLC keep the order.
 - **Apple Music:** with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
 - **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your Mac. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.
-- **Updates:** when it opens, the app asks GitHub for the newest version number and tells you if yours is older. It never installs a new version of the app itself.
+- **Updates:** when it opens, the app asks GitHub for the newest version number and tells you if yours is older. Click **Update** and it downloads the new version, replaces itself and reopens. It only installs releases signed with the author's key, and never without your click.
 - **yt-dlp:** this is the part that does the downloading, and it needs updating whenever YouTube changes. Once a day at most, the app looks on pypi.org for a newer one. It only uses a release that is at least a day old, matches PyPI's checksum and passes a trial start. The new one is used the next time you open the app, and the built-in one stays as a fallback. You can turn this off in Settings under **Keep downloads working**.
 - **Abort** stops everything at once. Finished songs are kept and half-finished ones are removed.
 
@@ -50,6 +50,8 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 `./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs Python from python.org. Each build picks up the newest yt-dlp.
 
+A release needs two files: the `.dmg` and its `.dmg.sig`, which `build.sh` makes with the author's key (see `sign.py`). In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY` and `REPO` in `updates.py`.
+
 ## Code
 
 | File in `spotify_downloader/` | Job |
@@ -62,7 +64,7 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 | `audio.py` | Converts and tags |
 | `library.py` | Remembers which song is which file |
 | `engine.py` | Runs the downloads |
-| `updates.py` | Checks for a newer version of the app |
+| `updates.py` | Finds and installs newer versions of the app |
 | `downloader.py` | Keeps yt-dlp up to date |
 | `gui.py`, `ui/index.html` | The window |
 

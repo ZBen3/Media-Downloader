@@ -44,10 +44,13 @@ and pick one.
 
 ## Updating
 
-The app tells you when there's a new version. Click **Download**, quit the app,
-and install the new one the same way, choosing **Replace** when Finder asks.
-macOS may block it once more, as on first launch. Your settings and saved
-playlists are kept.
+The app tells you when there's a new version. Click **Update**. It downloads the
+new version, replaces itself and reopens. If songs are still downloading, it
+waits for them. Your settings and saved playlists are kept.
+
+Versions 1.5 and 1.6 can't do this yet, so update those by hand: download the
+new `.dmg`, quit the app, and drag the new one into Applications, choosing
+**Replace**. Do the same if the app says it couldn't update itself.
 
 ## Uninstall
 

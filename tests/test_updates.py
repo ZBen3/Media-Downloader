@@ -27,13 +27,9 @@ def test_no_connection_is_ignored(monkeypatch):
     assert updates.newer() == ""
 
 
-def test_window_is_told_and_opens_the_release_page(monkeypatch):
-    opened = []
+def test_window_is_told(monkeypatch):
     monkeypatch.setattr(gui.updates, "newer", lambda: "9.0")
-    monkeypatch.setattr(gui.webbrowser, "open", opened.append)
     api = gui.Api()
     assert api.poll(0, 0)["update"] == ""
     api._check_for_update()
     assert api.poll(0, 0)["update"] == "9.0"
-    api.get_update()
-    assert opened == [updates.PAGE]
