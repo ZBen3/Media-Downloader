@@ -1,10 +1,13 @@
 # Spotify Downloader
 
-A Mac app that takes a Spotify link, finds each song on YouTube Music, YouTube or SoundCloud, and saves it with the right title, artist, album, cover and lyrics. Only download music you have the right to copy.
+An app for Mac and Windows that takes a Spotify link, finds each song on YouTube Music, YouTube or SoundCloud, and saves it with the right title, artist, album, cover and lyrics. Only download music you have the right to copy.
 
 ![The app downloading an album, with three songs saved and the rest in progress](docs/screenshot.png)
 
-[Download the latest version](../../releases/latest), then follow [INSTALL.md](INSTALL.md). You need a Mac with Apple silicon.
+Download it from the [latest release](../../releases/latest), then follow [INSTALL.md](INSTALL.md):
+
+- **Mac** with Apple silicon: `Spotify.Downloader.dmg`
+- **Windows** 10 or 11, 64-bit: `Spotify.Downloader.Windows.exe`
 
 This project isn't connected to Spotify. You only need to log in to Spotify for long or private playlists.
 
@@ -24,12 +27,12 @@ Paste a link, or drag it from your browser and drop it on the window.
 - **Matching:** a result must agree on title, artist and length. Live versions, covers, remixes and sped-up copies are rejected unless that's what you asked for. If nothing is a sure match, the song is marked and you choose.
 - **Opening a playlist again** only downloads what's missing. Files from version 1.0 are recognised.
 - **Get new songs** checks every saved playlist and downloads what's missing. A playlist is saved when you download it, unless you leave out more than half of its songs. Each one keeps its own folder and format, and songs you unticked stay out. When the app opens, it tells you which of them have new songs, and downloads nothing until you ask. Albums and song-list files aren't saved.
-- **Long downloads:** the Mac stays awake until they finish, unless you close the lid or run out of battery. If you're in another app, the Dock icon bounces when they're done.
+- **Long downloads:** the computer stays awake until they finish, unless you close the lid or run out of battery. If you're in another app, the Dock icon bounces when they're done, or the taskbar button flashes on Windows.
 - **Timed lyrics:** with this turned on in Settings, each new song that has them gets an `.lrc` file with the same name. Players that support these show the words as they're sung. Apple Music doesn't.
 - **Refresh,** the round arrow at the top left, looks for new songs in your saved playlists and the one you have open, and for a new version of the app. It downloads nothing.
 - **Playlist file:** each playlist or album folder gets an `.m3u8` file, so players such as VLC keep the order.
-- **Apple Music:** with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
-- **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your Mac. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.
+- **Apple Music,** only on the Mac: with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
+- **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your computer. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.
 - **Updates:** when it opens, the app asks GitHub for the newest version number and tells you if yours is older. Click **Update** and it downloads the new version, replaces itself and reopens. It only installs releases signed with the author's key, and never without your click.
 - **yt-dlp:** this is the part that does the downloading, and it needs updating whenever YouTube changes. Once a day at most, the app looks on pypi.org for a newer one. It only uses a release that is at least a day old, matches PyPI's checksum and passes a trial start. The new one is used the next time you open the app, and the built-in one stays as a fallback. You can turn this off in Settings under **Keep downloads working**.
 - **Abort** stops everything at once. Finished songs are kept and half-finished ones are removed.
@@ -55,7 +58,9 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 `./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs the newest Python 3.14 from python.org. Each build picks up the newest yt-dlp.
 
-A release needs two files: the `.dmg` and its `.dmg.sig`, which `build.sh` makes with the author's key (see `sign.py`). In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY` and `REPO` in `updates.py`.
+GitHub builds the Windows installer, with the steps in `.github/workflows/windows.yml`. It also runs the tests there, and installs, updates and uninstalls the app. The finished installer is under **Artifacts** on the run's page.
+
+In a release, each app needs its signature next to it: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY` and `REPO` in `updates.py`.
 
 ## Code
 
@@ -72,5 +77,6 @@ A release needs two files: the `.dmg` and its `.dmg.sig`, which `build.sh` makes
 | `updates.py` | Finds and installs newer versions of the app |
 | `downloader.py` | Keeps yt-dlp up to date |
 | `gui.py`, `ui/index.html` | The window |
+| `windows.py` | What works differently on Windows |
 
 © 2026 Azure Innovation by Benjamin Zheng. See [LICENSE](LICENSE). The app also contains other people's software, listed in [THIRD_PARTY.md](THIRD_PARTY.md).

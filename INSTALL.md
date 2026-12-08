@@ -1,16 +1,17 @@
 # Installing Spotify Downloader
 
-You need a Mac with Apple silicon (M1 or newer). It doesn't work on Intel Macs.
+- [On a Mac](#on-a-mac) with Apple silicon (M1 or newer). It doesn't work on Intel Macs.
+- [On Windows](#on-windows) 10 or 11, 64-bit.
 
-## Quick install
+## On a Mac
 
-1. Download the `.dmg` file from the [latest release](../../releases/latest) and
+1. Download `Spotify.Downloader.dmg` from the [latest release](../../releases/latest) and
    double-click it.
 2. Drag **Spotify Downloader** into the **Applications** folder shortcut.
 3. Eject the DMG (right-click the disk on your Desktop → Eject).
 4. Open Launchpad or your Applications folder and find **Spotify Downloader**.
 
-## First launch
+### First launch on a Mac
 
 The app isn't signed through Apple's paid developer program, so macOS blocks
 it the first time. You only have to do this once:
@@ -22,6 +23,19 @@ it the first time. You only have to do this once:
 3. Click **Open Anyway** and confirm with your password or Touch ID.
 
 On macOS 14 and older you can also right-click the app and choose **Open**.
+
+## On Windows
+
+1. Download `Spotify.Downloader.Windows.exe` from the
+   [latest release](../../releases/latest) and open it.
+2. Windows may say it protected your PC, because the app isn't signed with a paid
+   certificate. Click **More info**, then **Run anyway**.
+3. Click through the installer. It doesn't need an administrator.
+
+**Spotify Downloader** is then on your desktop and in the Start menu.
+
+Some Windows 11 PCs have **Smart App Control** turned on, which can block the app
+without offering **Run anyway**. The app can't be used there.
 
 ## Using it
 
@@ -48,23 +62,32 @@ The app tells you when there's a new version. Click **Update**. It downloads the
 new version, replaces itself and reopens. If songs are still downloading, it
 waits for them. Your settings and saved playlists are kept.
 
-Versions 1.5 and 1.6 can't do this yet, so update those by hand: download the
-new `.dmg`, quit the app, and drag the new one into Applications, choosing
-**Replace**. Do the same if the app says it couldn't update itself.
+If the app says it couldn't update itself, do it by hand. Quit the app and
+download the new version. On a Mac, drag it into Applications and choose
+**Replace**. On Windows, open the new installer. Versions 1.5 and 1.6 for the Mac
+always need this.
 
 ## Uninstall
 
-Drag **Spotify Downloader** from your Applications folder to the Trash. Your
-music stays where it is.
+On a Mac, drag **Spotify Downloader** from your Applications folder to the Trash.
+On Windows, open **Settings → Apps → Installed apps**, find it and choose
+**Uninstall**. Your music stays where it is.
 
 Your settings, saved playlists and Spotify login are kept in a hidden folder,
-`.spotify_downloader`, in your home folder. To remove them too, choose
-**Go → Go to Folder…** in Finder, enter `~/.spotify_downloader`, and move that
-folder to the Trash.
+`.spotify_downloader`, in your home folder. To remove them too:
+
+- **Mac:** choose **Go → Go to Folder…** in Finder, enter `~/.spotify_downloader`,
+  and move that folder to the Trash.
+- **Windows:** enter `%USERPROFILE%` in the address bar of File Explorer, and
+  delete the `.spotify_downloader` folder.
 
 ## Troubleshooting
 
-**"App can't be opened"** → Follow the steps under "First launch".
+**"App can't be opened" on a Mac** → Follow the steps under "First launch on a Mac".
+
+**The app asks for Microsoft Edge WebView2 on Windows** → It shows the app's window,
+and most PCs already have it. Install it from the page the app opens, then open the
+app again.
 
 **A song fails** → The reason is shown next to it. Click **Choose…** to pick
 another source.
@@ -76,5 +99,5 @@ over the next few days. It picks up the fix once there is one.
 **YouTube is limiting this connection** → Wait a while, lower **Songs at once**
 in Settings, or add a cookies file there.
 
-**Spotify login doesn't work** → The login uses port 3000 on your Mac. If
+**Spotify login doesn't work** → The login uses port 3000 on your computer. If
 another program is using it, the app says so. Quit that program and try again.

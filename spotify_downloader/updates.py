@@ -1,13 +1,15 @@
 """Finds newer versions of the app on GitHub, and installs them when the user says so.
 
 macOS doesn't check updates an app fetches itself, so this does: only a disk image
-signed with the author's key (see sign.py) is ever opened."""
+signed with the author's key (see sign.py) is ever opened. On Windows it's a signed
+installer, which replaces the app once it has closed."""
 
 import os
 import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,13 +17,13 @@ from typing import Callable, Iterator
 
 import requests
 
-from . import __version__
+from . import __version__, settings
 
 REPO = "Benjamin-Zheng03/spotify-downloader"
 PAGE = f"https://github.com/{REPO}/releases/tag/v"  # and the version
 RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 PUBLIC_KEY = "d8c0ce994700fc3cfa94d769b109f43281cc3f3daecc869ad2cdf982933864dc"
-FILE = "Spotify.Downloader.dmg"
+FILE = "Spotify.Downloader.Windows.exe" if sys.platform == "win32" else "Spotify.Downloader.dmg"
 NAME = "Spotify Downloader.app"
 BUNDLE_ID = "com.azureinnovation.spotify-downloader"
 
@@ -35,7 +37,7 @@ def _numbers(version: str) -> list[int]:
 
 
 def _newest() -> dict:
-    """The newest release with a signed Mac app in it. Some may only be for Windows."""
+    """The newest release with a signed app for this system in it. Some may only be for the other one."""
     r = requests.get(RELEASES, timeout=30)
     r.raise_for_status()
     return max((x for x in r.json() if not x["prerelease"] and re.fullmatch(r"v?\d+(\.\d+)*", x["tag_name"])
@@ -53,7 +55,9 @@ def newer() -> str | None:
 
 def installed() -> Path | None:
     """This app, if it's somewhere it can be replaced."""
-    resources = os.environ.get("RESOURCEPATH")  # only set inside the Mac app
+    resources = os.environ.get("RESOURCEPATH")  # only set inside the built app
+    if sys.platform == "win32":
+        return Path(resources) if resources and (Path(resources) / "unins000.exe").exists() else None
     app = Path(resources).parent.parent if resources else Path()
     # Opened from the disk image, or from a read-only copy macOS makes of apps that were never moved.
     fixed = str(app).startswith("/Volumes/") or "/AppTranslocation/" in str(app)
@@ -86,12 +90,29 @@ def _download(version: str, target: Path, progress: Callable[[float], None]) -> 
     eddsa.new(eddsa.import_public_key(bytes.fromhex(PUBLIC_KEY)), "rfc8032").verify(digest, signature)
 
 
+def _about(file: Path) -> tuple[str, str]:
+    """The product and version a Windows program says it is."""
+    import clr  # noqa: F401 (makes System available)
+    from System.Diagnostics import FileVersionInfo
+    info = FileVersionInfo.GetVersionInfo(str(file))
+    return (info.ProductName or "").strip(), (info.ProductVersion or "").strip()
+
+
 @contextmanager
 def prepared(version: str, progress: Callable[[float], None]) -> Iterator[Path]:
     """The new version, checked and lying next to the installed one, ready for swap()."""
     app = installed()
     if not app:
         raise UpdateError("the app can't be replaced where it is")
+    if sys.platform == "win32":
+        new = settings.DATA_DIR / "update" / FILE  # not a temporary folder: it has to outlive the app
+        new.parent.mkdir(parents=True, exist_ok=True)
+        _download(version, new, progress)
+        # An old release is signed too, so the number has to be right as well.
+        if _about(new) != ("Spotify Downloader", version):
+            raise UpdateError("the file holds something else")
+        yield new
+        return
     with tempfile.TemporaryDirectory(prefix="spotify-downloader-update-") as tmp:
         dmg, disk = Path(tmp) / FILE, Path(tmp) / "disk"
         _download(version, dmg, progress)
@@ -118,6 +139,8 @@ def prepared(version: str, progress: Callable[[float], None]) -> Iterator[Path]:
 
 def swap(new: Path) -> Path:
     """Put the new version in place of this one. Returns the old one, which is still running."""
+    if sys.platform == "win32":  # files in use can't be replaced there, so the installer does it later
+        return new
     app, old = installed(), new.parent / "old.app"
     os.rename(app, old)
     try:
@@ -130,6 +153,9 @@ def swap(new: Path) -> Path:
 
 def reopen(old: Path) -> None:
     """Once this process has ended, delete the old version and open the new one."""
+    if sys.platform == "win32":
+        subprocess.Popen([old, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/WAITFOR={os.getpid()}"])
+        return
     script = 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; rm -rf "$2"; open "$3"'
     app = Path(os.environ["RESOURCEPATH"]).parent.parent
     subprocess.Popen(["/bin/sh", "-c", script, "sh", str(os.getpid()), str(old.parent), str(app)], start_new_session=True,

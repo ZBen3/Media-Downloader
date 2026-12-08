@@ -206,14 +206,14 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 <dialog id="settings" aria-labelledby="settingsTitle">
   <header><h2 id="settingsTitle">Settings</h2></header>
   <label class="field"><span>Appearance</span>
-    <select id="theme"><option value="auto">Same as Mac</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <select id="theme"><option value="auto">Same as system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label class="field"><span>MP3 quality<small>Higher numbers make bigger files. The other formats ignore this.</small></span>
     <select id="quality"><option value="best">Best (variable)</option><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option></select></label>
   <label class="field"><span>Songs at once<small>Lower this if downloads start getting refused.</small></span>
     <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
   <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
   <label class="field"><span>Save timed lyrics<small>Puts an .lrc file next to each new song that has them, for players that show the words as they're sung.</small></span><input id="lrc_files" type="checkbox"></label>
-  <label class="field"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
+  <label class="field" id="music"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
   <label class="field"><span>Keep downloads working<small>Gets newer versions of yt-dlp, which does the downloading, from pypi.org. They're used the next time you open the app.</small></span><input id="update_ytdlp" type="checkbox"></label>
   <div class="field"><div>Cookies file<small id="cookieText" class="clip"></small></div>
     <div class="act"><button id="cookieClear">Remove</button><button id="cookiePick">Choose…</button></div></div>
@@ -242,7 +242,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const fold = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); // "beyonce" finds Beyoncé
 const clock = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
 const songs = n => `${n.toLocaleString()} ${n === 1 ? "song" : "songs"}`;
-const short = p => p === home ? "Home" : p.startsWith(home + "/") ? p.slice(home.length + 1) : p;
+const short = p => p === home ? "Home" : /^[\\/]/.test(p.slice(home.length)) && p.startsWith(home) ? p.slice(home.length + 1) : p;
 const small = url => url.replace("ab67616d0000b273", "ab67616d00004851").replace(/=w\d+-h\d+/, "=w120-h120");
 const length = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
 
@@ -349,6 +349,7 @@ function summary() {
 }
 
 function showSettings() {
+  document.documentElement.style.colorScheme = settings.theme === "auto" ? "" : settings.theme;
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
   for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
@@ -499,7 +500,7 @@ for (const type of ["dragover", "drop"]) window.addEventListener(type, e => {
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
   const r = await api.init();
-  settings = r.settings; home = r.home; $("version").textContent = `v${r.version} · © 2026 Azure Innovation by Benjamin Zheng`;
+  settings = r.settings; home = r.home; $("music").hidden = !r.mac; $("version").textContent = `v${r.version} · © 2026 Azure Innovation by Benjamin Zheng`;
   wire(); showSettings(); $("query").focus(); loop();
 }, { once: true });
 </script>

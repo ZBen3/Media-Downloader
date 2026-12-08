@@ -1,0 +1,73 @@
+# Tests the app on Windows and builds its installer. The installer is signed afterwards, on the author's Mac.
+name: Windows
+on:
+  push:
+    branches: [main, windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Goes into the app. Keep it on the newest 3.14: an old one brings its security holes along.
+      PYTHON: 3.14.11
+      PYTHON_SHA256: 52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964
+      MSYS_NO_PATHCONV: 1 # leaves options that start with a slash alone
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: python -m pip install -q -r requirements.txt pytest
+      - name: Test
+        run: python -m pytest -q
+      - name: Build the app
+        run: |
+          curl -fsSo python.zip "https://www.python.org/ftp/python/$PYTHON/python-$PYTHON-embed-amd64.zip"
+          echo "$PYTHON_SHA256 *python.zip" | sha256sum -c
+          mkdir -p app/bin app/licenses
+          unzip -q python.zip -d app
+          printf 'python314.zip\n.\nlib\n' > app/python314._pth
+          python -m pip install -q --target app/lib -r requirements.txt
+          # YouTube downloads need a JavaScript runtime, so ship one.
+          mv app/lib/bin/deno.exe app/bin/
+          rm -r app/lib/bin
+          cp -r spotify_downloader app/lib/
+          cp app.py icon.ico app/
+          # The licenses of what's inside have to travel with the app.
+          find app/lib/*.dist-info -type f \( -iname "*licen*" -o -iname "copying*" \) | while read -r f; do
+            package="${f#app/lib/}"
+            cp "$f" "app/licenses/${package%%.dist-info*} $(basename "$f")"
+          done
+          python -m compileall -q --invalidation-mode unchecked-hash app/lib
+      - name: Build the installer
+        run: |
+          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          version=$(sed -n 's/__version__ = "\(.*\)"/\1/p' spotify_downloader/__init__.py)
+          VERSION=$version "$iscc" /Q /Odist installer.iss
+          # A pretend newer version, to try updating.
+          echo '__version__ = "9.0"' > app/lib/spotify_downloader/__init__.py
+          rm -r app/lib/spotify_downloader/__pycache__
+          VERSION=9.0 "$iscc" /Q /Onewer installer.iss
+          ls -l dist newer
+      - name: Install, open, update and uninstall it
+        run: python tests/windows_install.py
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: "*.png"
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist

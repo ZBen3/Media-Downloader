@@ -1,6 +1,7 @@
 """The optional Spotify login, which opens long and private playlists."""
 
 import json
+import sys
 import time
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
@@ -130,7 +131,8 @@ def test_logging_in_from_the_window(monkeypatch):
     state = wait(api)
     assert (state["account"], state["login_error"]) == (True, "")
     assert sent["code_challenge_method"] == ["S256"]
-    assert (settings.DATA_DIR / "token.json").stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert (settings.DATA_DIR / "token.json").stat().st_mode & 0o777 == 0o600
     api.log_out()
     assert api.poll(0, 0)["account"] is False
 

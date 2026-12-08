@@ -43,10 +43,11 @@ class _Quiet:
 def deno_path() -> str | None:
     """yt-dlp needs a JavaScript runtime for YouTube. Apps opened from Finder
     don't get the shell's PATH, so look for it explicitly."""
-    resources = os.environ.get("RESOURCEPATH")  # set inside the built .app
+    resources = os.environ.get("RESOURCEPATH")  # set inside the built app
+    name = "deno.exe" if sys.platform == "win32" else "deno"
     places = [
-        Path(resources) / "bin" / "deno" if resources else None,
-        Path(sys.prefix) / "bin" / "deno",
+        Path(resources) / "bin" / name if resources else None,
+        Path(sys.executable).with_name(name),
         Path("/opt/homebrew/bin/deno"),
         Path("/usr/local/bin/deno"),
         Path.home() / ".deno" / "bin" / "deno",
@@ -101,7 +102,7 @@ def explain(error: Exception) -> SourceError:
         return error
     text = re.sub(r"\x1b\[[\d;]*m", "", str(error))
     low = text.lower()
-    if "not a bot" in low or "http error 429" in low or "too many requests" in low:
+    if "not a bot" in low or "confirm you" in low and "human" in low or "http error 429" in low or "too many requests" in low:
         return Blocked("YouTube is limiting this connection. Wait a while, or add a cookies file in Settings.")
     if "confirm your age" in low or "age-restricted" in low:
         return SourceError("Age-restricted. Add a cookies file in Settings to get it.")

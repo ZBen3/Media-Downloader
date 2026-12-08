@@ -7,7 +7,7 @@ import pytest
 from spotify_downloader import gui, updates
 
 
-MAC, WINDOWS = ("Spotify.Downloader.dmg", "Spotify.Downloader.dmg.sig"), ("Spotify.Downloader.Windows.exe", "Spotify.Downloader.Windows.exe.sig")
+MAC, WINDOWS = [("Spotify.Downloader.dmg", "Spotify.Downloader.dmg.sig"), ("Spotify.Downloader.Windows.exe", "Spotify.Downloader.Windows.exe.sig")][::-1 if updates.FILE.endswith(".exe") else 1]  # on Windows it's the other way round
 
 
 def release(tag, files=MAC, prerelease=False):

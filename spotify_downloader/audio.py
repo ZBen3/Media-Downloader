@@ -20,6 +20,8 @@ from .sources import Cancelled, SourceError
 
 EXTENSION = {"mp3": "mp3", "m4a": "m4a", "alac": "m4a", "flac": "flac", "opus": "opus"}
 
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows would show a black window for each song
+
 # Files come from strangers, and most of ffmpeg's security holes are in formats songs never use.
 ONLY_SONGS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,mp3,aac,ogg,flac,wav,mpegts",
               "-codec_whitelist", "aac,mp3float,opus,vorbis,flac,alac,ac3,eac3,pcm_s16le,pcm_s24le"]
@@ -38,7 +40,7 @@ def ffmpeg_path() -> str:
 
 
 def _codec(path: Path) -> str:
-    out = subprocess.run([ffmpeg_path(), "-hide_banner", *ONLY_SONGS, "-i", str(path)], capture_output=True, text=True, errors="replace")
+    out = subprocess.run([ffmpeg_path(), "-hide_banner", *ONLY_SONGS, "-i", str(path)], capture_output=True, text=True, errors="replace", creationflags=HIDDEN)
     m = re.search(r"Audio: (\w+)", out.stderr)
     return m.group(1) if m else ""
 
@@ -65,7 +67,7 @@ def convert(src: Path, fmt: str, quality: str, cancelled: Callable[[], bool]) ->
         args += ["-movflags", "+faststart"]
     errors = src.with_name("ffmpeg.log")
     with errors.open("wb") as err:
-        proc = subprocess.Popen([*args, str(dst)], stdout=subprocess.DEVNULL, stderr=err)
+        proc = subprocess.Popen([*args, str(dst)], stdout=subprocess.DEVNULL, stderr=err, creationflags=HIDDEN)
         while proc.poll() is None:
             if cancelled():
                 proc.kill()
@@ -97,7 +99,7 @@ def fetch_cover(url: str) -> bytes | None:
     # YouTube often serves WebP, which music players don't accept.
     out = subprocess.run([ffmpeg_path(), "-loglevel", "error", *ONLY_WEBP, "-i", "pipe:0", "-frames:v", "1",
                           "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "pipe:1"],
-                         input=r.content, capture_output=True)
+                         input=r.content, capture_output=True, creationflags=HIDDEN)
     return out.stdout if out.returncode == 0 and out.stdout else None
 
 

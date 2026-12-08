@@ -2,7 +2,9 @@
 
 import logging
 import os
+import shutil
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -15,8 +17,11 @@ import webview
 from . import __version__, account, downloader, spotify, updates
 from .engine import Engine, awake
 from .load import load
-from .settings import Settings, load_playlists, save_playlists
+from .settings import DATA_DIR, Settings, load_playlists, save_playlists
 from .sources import SourceError
+
+if sys.platform == "win32":
+    from . import windows
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +43,7 @@ class Api:
     # --- State ---
 
     def init(self) -> dict:
-        return {"settings": asdict(self._settings), "home": str(Path.home()), "version": __version__}
+        return {"settings": asdict(self._settings), "home": str(Path.home()), "version": __version__, "mac": sys.platform == "darwin"}
 
     def poll(self, generation: int, rev: int) -> dict:
         """Everything that changed since the page last asked."""
@@ -143,6 +148,8 @@ class Api:
             self._loading = self._updating = False
 
     def paste(self) -> str:
+        if sys.platform == "win32":
+            return windows.paste(self._window)
         from AppKit import NSPasteboard, NSPasteboardTypeString
         return NSPasteboard.generalPasteboard().stringForType_(NSPasteboardTypeString) or ""
 
@@ -398,11 +405,14 @@ class Api:
         if not self._engine:
             return
         path = self._engine.states[id].path if id else ""
-        if path and os.path.exists(path):
-            subprocess.run(["open", "-R", path])
+        folder = self._engine.folder
+        shown = Path(path) if path and os.path.exists(path) else folder if folder.is_dir() else folder.parent
+        if sys.platform == "win32":
+            windows.reveal(shown)
+        elif shown.is_file():
+            subprocess.run(["open", "-R", str(shown)])
         else:
-            folder = self._engine.folder
-            subprocess.run(["open", str(folder if folder.is_dir() else folder.parent)])
+            subprocess.run(["open", str(shown)])
 
     def _closing(self) -> None:
         self.cancel_open()
@@ -413,6 +423,10 @@ class Api:
 
 def show_theme(theme: str) -> None:
     """Make the title bar and the page light, dark, or ("auto") like the rest of the Mac."""
+    if sys.platform == "win32":
+        for window in webview.windows:
+            windows.show_theme(window, theme)
+        return
     from AppKit import NSAppearance, NSApplication
     from PyObjCTools import AppHelper
     name = {"light": "NSAppearanceNameAqua", "dark": "NSAppearanceNameDarkAqua"}.get(theme)
@@ -421,13 +435,19 @@ def show_theme(theme: str) -> None:
 
 def bounce() -> None:
     """Bounce the Dock icon once. macOS only does it if another app is in front."""
+    if sys.platform == "win32":
+        for window in webview.windows:
+            windows.flash(window)
+        return
     from AppKit import NSApplication, NSInformationalRequest
     from PyObjCTools import AppHelper
     AppHelper.callAfter(NSApplication.sharedApplication().requestUserAttention_, NSInformationalRequest)
 
 
 def _eject_installer() -> None:
-    """After installing from the disk image, put the image away."""
+    """After installing from the disk image, put the image away. On Windows, delete the installer of the last update."""
+    if sys.platform == "win32":
+        shutil.rmtree(DATA_DIR / "update", ignore_errors=True)
     if os.environ.get("RESOURCEPATH", "").startswith("/Applications/"):
         for volume in Path("/Volumes").glob("Spotify Downloader*"):
             subprocess.run(["hdiutil", "detach", str(volume)], capture_output=True, timeout=10)
@@ -435,14 +455,20 @@ def _eject_installer() -> None:
 
 def run() -> None:
     logging.basicConfig(level=logging.WARNING)
+    if sys.platform == "win32" and not windows.ready():
+        return
     threading.Thread(target=_eject_installer, daemon=True).start()
     api = Api()
     for job in (api._check_for_update, api._check_playlists, downloader.update):
         threading.Thread(target=job, daemon=True).start()
-    show_theme(api._settings.theme)
     html = (resources("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
     api._window = webview.create_window("Spotify Downloader", html=html, js_api=api,
                                         width=900, height=720, min_size=(620, 440))
     api._window.events.closing += api._closing
-    webview.start()
+    if sys.platform == "win32":  # the title bar has to be there first
+        api._window.events.shown += lambda: show_theme(api._settings.theme)
+        webview.start(icon=os.path.join(os.environ.get("RESOURCEPATH", ""), "icon.ico"))
+    else:
+        show_theme(api._settings.theme)
+        webview.start()
     os._exit(0)  # a normal exit waits for searches and downloads that are still running

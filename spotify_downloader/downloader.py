@@ -42,7 +42,7 @@ def _numbers(version: str) -> list[int]:
 
 
 def _enabled() -> bool:
-    return bool(os.environ.get("RESOURCEPATH")) and settings.Settings.load().update_ytdlp  # only set inside the Mac app
+    return bool(os.environ.get("RESOURCEPATH")) and settings.Settings.load().update_ytdlp  # only set inside the built app
 
 
 def use_newest() -> None:
@@ -78,7 +78,7 @@ def _unpack(about: dict, folder: Path) -> None:
 def _works(folder: Path, version: str) -> bool:
     """Start this copy in a separate process, with the Python and libraries the app has."""
     resources = os.environ.get("RESOURCEPATH")
-    app = [str(Path(resources).parent / "MacOS" / "Spotify Downloader")] if resources else [sys.executable, "-m", "spotify_downloader"]
+    app = [str(Path(resources).parent / "MacOS" / "Spotify Downloader")] if resources and sys.platform == "darwin" else [sys.executable, "-m", "spotify_downloader"]
     r = subprocess.run([*app, CHECK, str(folder)], capture_output=True, text=True, timeout=180)
     return r.returncode == 0 and re.fullmatch(r"[\d.]+", r.stdout.strip()) and _numbers(r.stdout.strip()) == _numbers(version)
 
@@ -91,7 +91,7 @@ def check(folder: str) -> None:
     from yt_dlp.extractor import youtube  # noqa: F401
 
     from . import sources  # noqa: F401
-    if not all(m.__file__.startswith(folder + "/") for m in (yt_dlp, yt_dlp_ejs)):
+    if not all(m.__file__.startswith(folder + os.sep) for m in (yt_dlp, yt_dlp_ejs)):
         sys.exit(1)
     yt_dlp.YoutubeDL({"quiet": True}).close()
     print(yt_dlp.version.__version__)

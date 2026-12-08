@@ -1,6 +1,11 @@
+import sys
+
 import pytest
 
 from spotify_downloader import settings
+
+if sys.platform != "darwin":
+    collect_ignore = ["test_install.py", "test_music.py"]  # disk images and the Music app
 
 
 @pytest.fixture(autouse=True)
