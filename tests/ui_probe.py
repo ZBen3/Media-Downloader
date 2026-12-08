@@ -38,7 +38,7 @@ class FakeApi:
     notice = update_step = ""
     generation = 1
     running = False
-    loading = False
+    loading = cleared = False
     states = STATES
 
     def init(self):
@@ -60,6 +60,13 @@ class FakeApi:
     def update_all(self):
         self.updated += 1
 
+    def clear(self):
+        self.cleared = True
+        self.generation += 1
+
+    def paste(self):
+        return "https://open.spotify.com/track/1\n"
+
     def log_in(self):
         self.logins += 1
         self.account = True
@@ -72,7 +79,9 @@ class FakeApi:
         out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9", "update_step": self.update_step, "account": self.account, "login": False, "login_error": "",
                "running": self.running, "notice": self.notice, "ask_login": bool(self.notice), "folder": "/x", "rev": 1, "changes": {},
                "step": "", "playlists": [{"link": "a", "name": "Road Trip"}]}
-        if generation != self.generation:
+        if self.cleared:
+            del out["changes"], out["rev"], out["folder"]
+        elif generation != self.generation:
             out["changes"] = {i: asdict(s) for i, s in self.states.items()}
             out["collection"] = {"name": "Mix", "kind": "playlist", "cover": "", "skipped": 0, "skip": self.skip, "tracks": [
                 {"id": i, "title": i, "artist": "A", "album": "", "duration": 1000,
@@ -164,6 +173,11 @@ def main():
         try:
             wait_for("typeof rows !== 'undefined' && !!rows.new")
             time.sleep(0.3)
+            top, typed = "document.getElementById('open').textContent", "(q => { q.value = '%s'; q.dispatchEvent(new Event('input')) })(document.getElementById('query'))"
+            out["top"] = [window.evaluate_js(top)]
+            window.evaluate_js(typed % "some song")
+            out["top"] += [window.evaluate_js(top)]
+            window.evaluate_js(typed % "")
             out["plain"] = {k: window.evaluate_js(js) for k, js in PROBES.items()}
             window.evaluate_js("document.querySelector('[data-filter=problems]').click(); picked.clear(); summary(); document.getElementById('all').click()")
             out["select_all_in_problems"] = window.evaluate_js("[...picked].sort().join()")
@@ -263,12 +277,28 @@ def main():
             api.running = False
             time.sleep(0.6)
             out["progress"] += [window.evaluate_js(look_at)]
+            out["top"] += [window.evaluate_js(top)]  # finished, with a song that failed
             api.loading, api.states, api.generation = False, {"new": State("saved", path="/x")}, 3
             window.evaluate_js("settings.apple_music = true")
             wait_for("generation === 3")
             time.sleep(0.3)
             out["all_saved"] = {"go": window.evaluate_js(PROBES["go"]),
                                 "go_disabled": window.evaluate_js("document.getElementById('go').disabled")}
+            out["clear"] = [window.evaluate_js(top)]
+            window.evaluate_js("document.getElementById('query').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', cancelable: true, bubbles: true}))")
+            out["clear"] += [api.cleared]
+            window.evaluate_js("document.getElementById('open').click()")
+            time.sleep(0.6)
+            screen = "[document.getElementById('empty').hidden, document.getElementById('list').hidden, document.activeElement.id]"
+            out["clear"] += [api.cleared, window.evaluate_js(screen), window.evaluate_js(top)]
+            api.opened.clear()
+            window.evaluate_js("document.getElementById('open').click()")
+            time.sleep(0.6)
+            out["clear"] += [list(api.opened)]
+            window.evaluate_js(typed % "")
+            api.cleared, api.generation = False, api.generation + 1
+            time.sleep(0.6)
+            out["clear"] += [window.evaluate_js(screen)]
             out["music"] = window.evaluate_js("document.getElementById('music').hidden")
             if not MAC:
                 real = gui.Api()

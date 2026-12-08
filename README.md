@@ -13,7 +13,7 @@ This project isn't connected to Spotify. You only need to log in to Spotify for 
 
 ## What you can open
 
-Paste a link, or drag it from your browser and drop it on the window.
+Paste a link, or drag it from your browser and drop it on the window. The button next to the box says **Paste**, **Search** once you type something, and **Clear** when a download has finished. **Clear** only empties the window. Your songs stay.
 
 - Public Spotify playlists, albums and songs, including short `spotify.link` addresses. Without a login, Spotify only shows the first 100 songs of a playlist
 - With your own Spotify account logged in under Settings: playlists of any length, your private playlists and Liked Songs (`https://open.spotify.com/collection/tracks`)

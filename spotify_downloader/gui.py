@@ -147,6 +147,14 @@ class Api:
             self._cancel_load.set()
             self._loading = self._updating = False
 
+    def clear(self) -> None:
+        """Back to the start screen. Files and saved playlists stay."""
+        with self._lock:
+            if not self._busy():
+                self._engine, self._ask = None, None
+                self._error = self._report = self._login_error = ""
+                self._generation += 1
+
     def paste(self) -> str:
         if sys.platform == "win32":
             return windows.paste(self._window)
