@@ -124,6 +124,7 @@ def test_library_recognises_version_1_files_and_bad_index(tmp_path):
     assert Library(tmp_path).find(track("Back in Black", ["AC/DC"]), "mp3")
     (tmp_path / INDEX).write_text(json.dumps({"Song:mp3": {"file": "../secret"}}))
     assert Library(tmp_path).find(track(), "mp3") is None
+    (tmp_path / INDEX).unlink()  # Windows doesn't write to hidden files
     (tmp_path / INDEX).write_text("[1")
     Library(tmp_path)
 
@@ -141,8 +142,8 @@ def test_theme_follows_the_mac_until_chosen():
 def test_settings_reject_nonsense(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     s = Settings()
-    s.update({"format": "exe", "at_once": 99, "lyrics": "yes", "folder": "/x", "junk": 1})
-    assert (s.format, s.at_once, s.lyrics, s.folder) == ("mp3", 8, True, "/x")
+    s.update({"format": "exe", "parallel": 99, "lyrics": "yes", "folder": "/x", "junk": 1})
+    assert (s.format, s.parallel, s.lyrics, s.folder) == ("mp3", 8, True, "/x")
     s.save()
     assert Settings.load() == s
     if sys.platform != "win32":  # there the home folder itself is private
@@ -298,7 +299,7 @@ def test_mixed_results_then_rerun_only_fetches_missing(tmp_path, offline):
 
 def test_stop_leaves_nothing_behind(tmp_path, offline):
     offline.update({"A": "slow", "B": "slow"})
-    e = make(tmp_path, "A", "B", "C", at_once=2)
+    e = make(tmp_path, "A", "B", "C", parallel=2)
     e.start(list(e.tracks))
     time.sleep(0.2)
     e.cancel()
@@ -309,7 +310,7 @@ def test_stop_leaves_nothing_behind(tmp_path, offline):
 
 def test_being_blocked_stops_the_run(tmp_path, offline):
     offline["A"] = sources.Blocked("slow down")
-    e = make(tmp_path, "A", "B", "C", at_once=1)
+    e = make(tmp_path, "A", "B", "C", parallel=1)
     assert finish(e) == {"A": "failed", "B": "idle", "C": "idle"}
     assert e.notice == "slow down"
 

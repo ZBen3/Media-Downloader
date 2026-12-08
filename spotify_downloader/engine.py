@@ -24,9 +24,9 @@ PAUSE = 3600  # YouTube's limit lasts up to an hour
 
 def songs_at_once(s: Settings) -> int:
     """YouTube makes each download wait 5 seconds, so far more songs fit in than the computer has cores."""
-    if s.at_once:
-        return s.at_once
-    return 4 if s.cookies else min(16, max(4, 2 * (os.cpu_count() or 1)))  # YouTube bans accounts that go too fast
+    if not s.accelerate or s.cookies:  # YouTube bans accounts that go too fast
+        return s.parallel
+    return max(s.parallel, min(16, 2 * (os.cpu_count() or 1)))
 
 
 @contextmanager

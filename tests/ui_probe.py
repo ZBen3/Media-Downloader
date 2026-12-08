@@ -217,6 +217,13 @@ def main():
             time.sleep(0.6)
             out["refresh"] = [api.refreshed, window.evaluate_js("document.getElementById('newer').hidden"), window.evaluate_js(f"{refresh}?.getAttribute('aria-label')"),
                               window.evaluate_js(f"{refresh}?.nextElementSibling.id")]
+            window.evaluate_js("document.getElementById('settingsBtn').click()")
+            for _ in range(2):
+                window.evaluate_js("document.getElementById('accelerate')?.click()")
+                time.sleep(0.6)
+                out.setdefault("accelerate", []).append([api.changed[-1:], window.evaluate_js("document.getElementById('parallel').disabled")])
+            window.evaluate_js("document.getElementById('settings').close()")
+            api.changed.clear()
             box, sure = "document.getElementById('update_ytdlp')", "document.getElementById('sure')"
             window.evaluate_js(f"document.getElementById('settingsBtn').click(); {box}.click()")
             time.sleep(0.3)

@@ -157,3 +157,7 @@ def test_apple_music_is_only_offered_on_a_mac(page):
 @pytest.mark.skipif(MAC, reason="needs Windows")
 def test_paste_reads_the_windows_clipboard(page):
     assert page["paste"] == ["https://open.spotify.com/track/1", ""]
+
+
+def test_acceleration_takes_over_from_songs_at_once(page):
+    assert page["accelerate"] == [[[{"accelerate": True}], True], [[{"accelerate": False}], False]]

@@ -99,8 +99,8 @@ over the next few days. It picks up the fix once there is one.
 **YouTube's hourly limit is reached** → Leave the app open. It continues by itself
 at the time it shows.
 
-**YouTube is limiting this connection** → Wait a while, lower **Songs at once**
-in Settings, or add a cookies file there.
+**YouTube is limiting this connection** → Wait a while, turn off
+**Acceleration** or lower **Songs at once** in Settings, or add a cookies file there.
 
 **Spotify login doesn't work** → The login uses port 3000 on your computer. If
 another program is using it, the app says so. Quit that program and try again.
