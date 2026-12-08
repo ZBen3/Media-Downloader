@@ -19,9 +19,9 @@ import requests
 
 from . import __version__, settings
 
-REPO = "Benjamin-Zheng03/spotify-downloader"
+REPO = "ZBen3/spotify-downloader"
 PAGE = f"https://github.com/{REPO}/releases/tag/v"  # and the version
-RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
+RELEASES = "https://api.github.com/repositories/1487954251/releases?per_page=100"  # its number, which stays the same if REPO is renamed
 PUBLIC_KEY = "d8c0ce994700fc3cfa94d769b109f43281cc3f3daecc869ad2cdf982933864dc"
 FILE = "Spotify.Downloader.Windows.exe" if sys.platform == "win32" else "Spotify.Downloader.dmg"
 NAME = "Spotify Downloader.app"

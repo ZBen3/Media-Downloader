@@ -42,6 +42,11 @@ def test_odd_answers_are_ignored(monkeypatch, answer):
     assert updates.newer() is None
 
 
+def test_updates_survive_a_new_username():
+    """After a rename, someone else can take the old name, and then GitHub stops forwarding it."""
+    assert updates.RELEASES.startswith("https://api.github.com/repositories/1487954251/releases")
+
+
 def test_no_connection_is_ignored(monkeypatch):
     def offline(*a, **k):
         raise updates.requests.ConnectionError

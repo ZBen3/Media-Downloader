@@ -7,7 +7,7 @@ AppName=Spotify Downloader
 AppVersion={#Version}
 AppVerName=Spotify Downloader
 AppPublisher=Azure Innovation by Benjamin Zheng
-AppPublisherURL=https://github.com/Benjamin-Zheng03/spotify-downloader
+AppPublisherURL=https://github.com/ZBen3/spotify-downloader
 ; The app checks these two before it installs an update.
 VersionInfoProductName=Spotify Downloader
 VersionInfoProductTextVersion={#Version}
