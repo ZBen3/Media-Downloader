@@ -349,6 +349,7 @@ function summary() {
 }
 
 function showSettings() {
+  document.documentElement.style.colorScheme = settings.theme === "auto" ? "" : settings.theme;
   for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
   for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;

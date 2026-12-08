@@ -36,13 +36,11 @@ def paste(window) -> str:
 
 
 def show_theme(window, theme: str) -> None:
-    """Make the title bar and the page light, dark, or ("auto") like the rest of Windows."""
-    from Microsoft.Web.WebView2.Core import CoreWebView2PreferredColorScheme as Scheme
+    """Make the title bar light, dark, or ("auto") like the rest of Windows."""
     from System import Action
     form = window.native
 
     def show():
-        form.webview.CoreWebView2.Profile.PreferredColorScheme = {"light": Scheme.Light, "dark": Scheme.Dark}.get(theme, Scheme.Auto)
         # pywebview asks this again whenever the colors of Windows change.
         form.is_dark_theme = (lambda: theme == "dark") if theme != "auto" else lambda: type(form).is_dark_theme(form)
         form.update_title_bar_theme()

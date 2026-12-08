@@ -465,8 +465,8 @@ def run() -> None:
     api._window = webview.create_window("Spotify Downloader", html=html, js_api=api,
                                         width=900, height=720, min_size=(620, 440))
     api._window.events.closing += api._closing
-    if sys.platform == "win32":  # the colors can only be set once the page is there
-        api._window.events.loaded += lambda: show_theme(api._settings.theme)
+    if sys.platform == "win32":  # the title bar has to be there first
+        api._window.events.shown += lambda: show_theme(api._settings.theme)
         webview.start(icon=os.path.join(os.environ.get("RESOURCEPATH", ""), "icon.ico"))
     else:
         show_theme(api._settings.theme)
