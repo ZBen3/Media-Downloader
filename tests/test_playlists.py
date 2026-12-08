@@ -251,3 +251,75 @@ def test_dock_icon_bounces_once_when_everything_is_done(api, web, monkeypatch):
     web.update(a=("A", ["One", "Three"]), b=("B", ["Two", "Four"]))
     update(api)
     until(lambda: bounces == [False] * 3)
+
+
+def refresh(api, monkeypatch, newest=""):
+    monkeypatch.setattr(gui.updates, "newer", lambda: newest)
+    api.refresh()
+    idle(api)
+    return api.poll(0, 0)["notice"]
+
+
+def test_refresh_finds_new_songs_without_downloading(api, web, tmp_path, monkeypatch):
+    web.update(a=("A", ["One"]), b=("B", ["Two"]))
+    get(api, "a")
+    get(api, "b")
+    before, shown = saved(tmp_path), api._generation
+    assert refresh(api, monkeypatch) == "No new songs. The app is up to date."
+    assert api._generation == shown  # nothing changed, so ticks in the window are kept
+    web.update(a=("A", ["One", "Three"]), b=("B", ["Two", "Four", "Five"]))
+    assert refresh(api, monkeypatch) == "New songs: 1 in A, 2 in B. The app is up to date."
+    assert list(api._engine.tracks) == ["Two", "Four", "Five"] and saved(tmp_path) == before
+
+
+def test_refresh_reloads_an_open_playlist_that_is_not_saved(api, web, monkeypatch):
+    web["a"] = ("A", ["One"])
+    api.open("a")
+    idle(api)
+    web["a"] = ("Renamed", ["One", "Two"])
+    assert refresh(api, monkeypatch) == "New songs: 1 in A. The app is up to date."
+    assert list(api._engine.tracks) == ["One", "Two"] and api._engine.folder.name == "A" and names(api) == []
+
+
+def test_refresh_notices_deleted_files(api, web, monkeypatch):
+    web["a"] = ("A", ["One"])
+    get(api, "a")
+    Path(api._engine.states["One"].path).unlink()
+    refresh(api, monkeypatch)
+    assert api._engine.states["One"].status == "idle"
+
+
+def test_refresh_checks_the_app_itself(api, monkeypatch):
+    assert refresh(api, monkeypatch, "9.0") == ""
+    assert api.poll(0, 0)["update"] == "9.0"
+    assert refresh(api, monkeypatch, None) == "Couldn't check for a new version of the app."
+    assert api.poll(0, 0)["update"] == "9.0"
+
+
+def test_refresh_says_what_it_could_not_check(api, web, monkeypatch):
+    web["a"] = ("A", ["One"])
+    get(api, "a")
+    web["a"] = spotify.NeedsLogin("Log in.")
+    assert refresh(api, monkeypatch) == "Couldn't check A: Log in. The app is up to date."
+    assert api.poll(0, 0)["ask_login"] and list(api._engine.tracks) == ["One"]
+
+
+def test_refresh_waits_its_turn_and_can_be_cancelled(api, web, offline, monkeypatch):  # noqa: F811
+    web["a"] = ("A", ["One", "Two"])
+    offline["Two"] = "slow"
+    api.open("a")
+    idle(api)
+    api.download(["One", "Two"])
+    api.refresh()  # ignored
+    assert not api._loading
+    api.stop()
+    idle(api)
+    release = threading.Event()
+    monkeypatch.setattr(gui.updates, "newer", lambda: "")
+    monkeypatch.setattr(gui, "load", lambda *a: release.wait(5) and Collection("A", "playlist", [track("New")], link="a"))
+    api.refresh()
+    until(lambda: api.poll(0, 0)["step"] == "Checking A (1 of 1)…")
+    api.cancel_open()
+    release.set()
+    idle(api)
+    assert "New" not in api._engine.tracks

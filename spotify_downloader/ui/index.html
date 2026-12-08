@@ -47,6 +47,7 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 #query { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); font-size: 14px; }
 #query::placeholder { color: var(--dim); opacity: 1; }
 #bar button { height: 36px; }
+#refresh { display: grid; place-items: center; flex: none; width: 36px; padding: 0; }
 
 #note, #newer { display: flex; gap: 12px; align-items: center; margin: 0 18px 12px; padding: 9px 12px; border-radius: 8px;
   background: var(--raised); border: 1px solid var(--line); -webkit-user-select: text; user-select: text; }
@@ -135,7 +136,8 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 <body>
 
 <form id="bar">
-  <input id="query" type="text" aria-label="Link or song name" placeholder="Paste a link or type a song name" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="refresh" type="button" aria-label="Check for new songs and app updates" title="Check for new songs and app updates"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8L13.5 5.5M13.5 2v3.5H10"/></svg></button>
+  <input id="query" type="text" aria-label="Link or song name" placeholder="Paste a link or song name" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button id="open" class="primary">Open</button>
   <button id="file" type="button" title="Open a .csv or .txt song list">Open file…</button>
   <button id="listsBtn" type="button" hidden>Playlists</button>
@@ -389,7 +391,7 @@ async function tick() {
   $("open").textContent = r.loading ? "Cancel" : "Open";
   showPlaylists(r.playlists);
   $("open").disabled = r.running && !r.loading;
-  for (const b of [$("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
+  for (const b of [$("refresh"), $("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
   for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
   const news = r.update_step || `Version ${r.update} is available.`;
   $("newer").hidden = !r.update || later;
@@ -454,6 +456,7 @@ function wire() {
   $("query").addEventListener("paste", () => setTimeout(() => { if (/^(https?:\/\/|spotify:)\S+$/.test($("query").value.trim())) load($("query").value); }));
   $("paste").onclick = async () => { const t = await api.paste(); $("query").value = t.trim().split("\n")[0]; /^(https?:\/\/|spotify:)/.test(t.trim()) ? load($("query").value) : $("query").focus(); };
   $("startLogin").onclick = () => { dismissed = ""; api.log_in(); };
+  $("refresh").onclick = () => { dismissed = ""; later = false; api.refresh(); };
   $("file").onclick = () => { dismissed = ""; api.pick_list(); };
   $("note").lastChild.onclick = () => { dismissed = $("note").firstChild.textContent; note(""); };
   document.querySelectorAll("#newer button").forEach(b => b.onclick = () => { if (b.className === "primary") { dismissed = ""; api.get_update(); } else later = $("newer").hidden = true; });

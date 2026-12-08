@@ -129,3 +129,8 @@ def test_a_dropped_link_opens_as_a_list_and_never_as_a_page(page):
 def test_songs_can_be_found_in_the_list(page):
     # The artist is A. A new list starts without the old search.
     assert page["find"] == [["odd", ""], ["", "No songs match."], [4, ""]]
+
+
+def test_refresh_button(page):
+    # It brings back an update put off with Not now, sits left of the search box, and is off during downloads.
+    assert page["refresh"] == [1, False, "Check for new songs and app updates", "query", True]

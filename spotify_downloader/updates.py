@@ -33,13 +33,13 @@ def _numbers(version: str) -> list[int]:
     return [int(n) for n in version.removeprefix("v").split(".")]
 
 
-def newer() -> str:
-    """The newest version's number if it's higher than this one's, otherwise nothing."""
+def newer() -> str | None:
+    """The newest version's number if it's higher than this one's, "" if it isn't, or None if GitHub can't say."""
     try:
         tag = requests.get(LATEST, timeout=15).json()["tag_name"]
         return tag.removeprefix("v") if _numbers(tag) > _numbers(__version__) else ""
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
-        return ""
+        return None
 
 
 def installed() -> Path | None:

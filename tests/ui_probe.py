@@ -29,7 +29,7 @@ class FakeApi:
     changed = []
     opened = []
     skip = []
-    updated = got = logins = 0
+    updated = got = logins = refreshed = 0
     account = False
     notice = update_step = ""
     generation = 1
@@ -46,6 +46,9 @@ class FakeApi:
         else:
             self.changed.append(values)
         return asdict(Settings()) | values
+
+    def refresh(self):
+        self.refreshed += 1
 
     def open(self, text):
         self.opened.append(text)
@@ -201,6 +204,11 @@ def main():
             window.evaluate_js("document.querySelector('#newer .plain').click()")
             time.sleep(0.6)
             out["newer"]["hidden_by_not_now"] = window.evaluate_js("document.getElementById('newer').hidden")
+            refresh = "document.getElementById('refresh')"
+            window.evaluate_js(f"{refresh}?.click()")
+            time.sleep(0.6)
+            out["refresh"] = [api.refreshed, window.evaluate_js("document.getElementById('newer').hidden"), window.evaluate_js(f"{refresh}?.getAttribute('aria-label')"),
+                              window.evaluate_js(f"{refresh}?.nextElementSibling.id")]
             box, sure = "document.getElementById('update_ytdlp')", "document.getElementById('sure')"
             window.evaluate_js(f"document.getElementById('settingsBtn').click(); {box}.click()")
             time.sleep(0.3)
@@ -229,6 +237,7 @@ def main():
             out["loading"] = {"go_disabled": window.evaluate_js("document.getElementById('go').disabled")}
             api.loading, api.running = False, True
             time.sleep(0.6)
+            out["refresh"] += [window.evaluate_js(f"{refresh}?.disabled")]
             out["running"] = {"go": window.evaluate_js(PROBES["go"]), "red": window.evaluate_js("document.getElementById('go').className === 'danger'"),
                               "disabled": window.evaluate_js("document.getElementById('go').disabled")}
             api.running = False

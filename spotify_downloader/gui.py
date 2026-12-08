@@ -63,8 +63,11 @@ class Api:
                 }
         return out
 
-    def _check_for_update(self) -> None:
-        self._update = updates.newer()
+    def _check_for_update(self) -> str | None:
+        found = updates.newer()
+        if found is not None:
+            self._update = found
+        return found
 
     def get_update(self) -> None:
         with self._lock:
@@ -184,6 +187,58 @@ class Api:
             if found and not (self._busy() or self._engine or self._error or self._report):
                 self._report = f"New songs: {', '.join(found)}."
 
+    def _unchecked(self, p: dict, engine: Engine | None, error: Exception | None) -> list[str]:
+        """What to say if a playlist, or part of it, couldn't be read. Offers a login if that would help."""
+        notice = engine.collection.notice if engine else ""  # new songs may be in the part that can't be read
+        if notice or isinstance(error, spotify.NeedsLogin):
+            self._ask = ""
+        return [f"Couldn't check {p['name']}: {error}"] if error else [f"{p['name']}: {notice}"] if notice else []
+
+    def refresh(self) -> None:
+        """Look for new songs in the open and the saved playlists, and for a new version of the app. Downloads nothing."""
+        with self._lock:
+            if self._busy():
+                return
+            self._loading, self._error, self._report, self._step = True, "", "", "Checking for a new version of the app…"
+            self._ask, self._login_error = None, ""
+            self._cancel_load = threading.Event()
+        threading.Thread(target=self._refresh, args=(self._cancel_load,), daemon=True).start()
+
+    def _refresh(self, cancel: threading.Event) -> None:
+        version = self._check_for_update()
+        shown, changed, read, found, notes = self._engine, None, False, [], []
+        playlists = dict(self._playlists)
+        if shown and shown.collection.link:
+            playlists.setdefault(shown.collection.link, {"name": shown.collection.name, "folder": shown.settings.folder,
+                                                         "format": shown.settings.format, "skip": [], "seen": list(shown.states)})
+        for n, (link, p) in enumerate(playlists.items(), 1):
+            with self._lock:
+                if cancel.is_set():
+                    return
+                self._step = f"Checking {p['name']} ({n} of {len(playlists)})…"
+            engine, error, ids = self._open_saved(link, p, cancel)
+            if cancel.is_set():
+                return
+            notes += self._unchecked(p, engine, error)
+            read = read or bool(engine)
+            if new := set(ids) - set(p["seen"]):
+                found.append(f"{len(new)} in {p['name']}")
+            if engine and shown and link == shown.collection.link and list(engine.states) != list(shown.states):
+                changed = engine
+                changed.collection.name = shown.collection.name  # keeps its folder
+        with self._lock:
+            if cancel.is_set():
+                return
+            self._loading = False
+            if changed:
+                self._engine = changed
+                self._generation += 1
+            if self._engine:
+                self._engine.prepare(self._settings)  # files may have been deleted
+            songs = f"New songs: {', '.join(found)}." if found else "No new songs." if read else ""
+            app = "Couldn't check for a new version of the app." if version is None else "" if version else "The app is up to date."
+            self._report = " ".join(filter(None, [songs, *notes, app]))
+
     def update_all(self) -> None:
         """Download what's new in every saved playlist, one playlist at a time."""
         with self._lock:
@@ -211,12 +266,7 @@ class Api:
                     self._engine = engine
                     self._generation += 1
                     engine.start(ids)
-            if error:
-                notes.append(f"Couldn't check {p['name']}: {error}")
-            elif engine.collection.notice:  # new songs may be in the part that can't be read
-                notes.append(f"{p['name']}: {engine.collection.notice}")
-            if isinstance(error, spotify.NeedsLogin) or engine and engine.collection.notice:
-                self._ask = ""
+            notes += self._unchecked(p, engine, error)
             if ids:
                 engine.wait()
                 done = [engine.states[i].status for i in ids]
