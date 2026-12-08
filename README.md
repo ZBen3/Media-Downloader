@@ -66,4 +66,4 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 | `downloader.py` | Keeps yt-dlp up to date |
 | `gui.py`, `ui/index.html` | The window |
 
-© 2026 Azure Innovation by Benjamin Zheng. See [LICENSE](LICENSE). The screenshot shows an album by Kevin MacLeod ([incompetech.com](https://incompetech.com)). The app also contains other people's software, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+© 2026 Azure Innovation by Benjamin Zheng. See [LICENSE](LICENSE). The app also contains other people's software, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
