@@ -60,13 +60,15 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 #empty div { display: flex; gap: 8px; }
 
 #list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#head { display: flex; gap: 16px; align-items: center; padding: 2px 18px 14px; }
+#head { display: flex; gap: 16px; align-items: center; padding: 2px 18px 8px; }
 #cover { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; background: var(--hover); flex: none; }
 #head > div { flex: 1; min-width: 0; }
 #name { margin: 0 0 2px; font-size: 20px; line-height: 1.25; font-weight: 650; }
 #go { height: 38px; padding: 0 18px; font-size: 14px; }
-#progress { height: 3px; border-radius: 2px; margin: 0 18px; }
-#progress[aria-valuenow] { background: var(--line); }
+#work { display: flex; align-items: center; gap: 12px; height: 20px; margin: 0 18px; }
+#progress { flex: 1; overflow: hidden; border-radius: 4px; }
+#progress[aria-valuenow] { height: 8px; background: var(--line); }
+#count { font-weight: 600; font-variant-numeric: tabular-nums; }
 #progress i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .3s; }
 
 #tools { display: flex; align-items: center; gap: 4px; padding: 8px 18px; border-bottom: 1px solid var(--line); }
@@ -150,7 +152,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 
 <main id="empty">
   <h1>Paste or drop a Spotify link to start</h1>
-  <p>Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs. You can also open YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
+  <p><span id="loggedOut">Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs.</span><span id="loggedIn" hidden>You're logged in to Spotify, so long playlists, private playlists and Liked Songs work too.</span> You can also open YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
   <div><button id="paste" class="primary">Paste link</button><button id="startLogin" hidden>Log in to Spotify</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
 </main>
 
@@ -161,7 +163,7 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
     <button id="reveal">Show folder</button>
     <button id="go" class="primary"></button>
   </div>
-  <div id="progress" role="progressbar" aria-label="Download progress"><i></i></div>
+  <div id="work"><div id="progress" role="progressbar" aria-label="Download progress"><i></i></div><span id="count" hidden></span></div>
   <div id="tools">
     <label><input id="all" type="checkbox"><span id="picked"></span></label>
     <span class="gap"></span>
@@ -312,7 +314,8 @@ function summary() {
   if (info.running) {
     const left = [...batch].filter(id => BUSY.has(state[id].status)).length, done = batch.size - left;
     go.textContent = stopping ? "Aborting…" : "Abort"; go.disabled = stopping; go.className = "danger";
-    $("meta").textContent = left ? `${done} of ${songs(batch.size)} finished` : settings.apple_music ? "Adding to Apple Music…" : "Finishing…";
+    const text = left ? `${done} of ${songs(batch.size)} finished` : settings.apple_music ? "Adding to Apple Music…" : "Finishing…";
+    $("count").textContent = text; $("progress").setAttribute("aria-valuetext", text);
     const part = [...batch].reduce((n, id) => n + (BUSY.has(state[id].status) ? state[id].progress * .9 : 1), 0);
     const share = batch.size ? part / batch.size : 0;
     $("progress").firstChild.style.transform = `scaleX(${share})`;
@@ -321,11 +324,12 @@ function summary() {
     stopping = false;
     go.className = "primary"; go.disabled = info.loading || !(picked.size || send);
     go.textContent = picked.size ? `Download ${songs(picked.size)}` : open ? "Select songs" : send ? "Add to Music" : "All saved";
-    $("meta").textContent = [songs(tracks.length), total && length(total), saved && `${saved.toLocaleString()} saved`,
-      problems && `${problems} to check`, info.skipped && `${info.skipped} left out (repeats or unavailable)`].filter(Boolean).join(" · ");
     $("progress").firstChild.style.transform = "scaleX(0)";
-    $("progress").removeAttribute("aria-valuenow");
+    $("progress").removeAttribute("aria-valuenow"); $("progress").removeAttribute("aria-valuetext");
   }
+  $("count").hidden = !info.running;
+  $("meta").textContent = [songs(tracks.length), total && length(total), saved && `${saved.toLocaleString()} saved`,
+    problems && `${problems} to check`, info.skipped && `${info.skipped} left out (repeats or unavailable)`].filter(Boolean).join(" · ");
   $("picked").textContent = picked.size ? `${picked.size.toLocaleString()} selected` : "Select all";
   if (filter === "problems" && !problems) filter = "all";
   const can = selectable(), chosen = can.filter(id => picked.has(id)).length;
@@ -355,6 +359,7 @@ function showSettings() {
 const LOGIN = "Log in with your own account in the browser window that just opened. Spotify will show the name Exportify, whose login this app uses.";
 function showAccount(r) {
   $("startLogin").hidden = r.account || r.login;
+  $("loggedOut").hidden = r.account; $("loggedIn").hidden = !r.account;
   $("ask").hidden = r.loading || !(r.login || r.ask_login);
   const ask = r.login ? "Cancel" : "Log in";
   if ($("ask").textContent !== ask) $("ask").textContent = ask; // a screen reader would repeat it

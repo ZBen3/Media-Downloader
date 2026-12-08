@@ -134,3 +134,15 @@ def test_songs_can_be_found_in_the_list(page):
 def test_refresh_button(page):
     # It brings back an update put off with Not now, sits left of the search box, and is off during downloads.
     assert page["refresh"] == [1, False, "Check for new songs and app updates", "query", True]
+
+
+def test_start_screen_says_whether_you_are_logged_in(page):
+    before, after = page["start_text"]
+    assert "Log in for" in before and "logged in" not in before
+    assert "You're logged in to Spotify" in after and "Log in for" not in after
+
+
+def test_progress_bar_says_how_many_songs_are_finished(page):
+    during, after = page["progress"]
+    assert during == ["2 of 3 songs finished", True, True, "82", "2 of 3 songs finished"]
+    assert after[1:] == [False, False, None, None]

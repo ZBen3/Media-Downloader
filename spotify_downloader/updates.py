@@ -5,6 +5,7 @@ signed with the author's key (see sign.py) is ever opened."""
 
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -17,8 +18,8 @@ import requests
 from . import __version__
 
 REPO = "Benjamin-Zheng03/spotify-downloader"
-PAGE = f"https://github.com/{REPO}/releases/latest"
-LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
+PAGE = f"https://github.com/{REPO}/releases/tag/v"  # and the version
+RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 PUBLIC_KEY = "d8c0ce994700fc3cfa94d769b109f43281cc3f3daecc869ad2cdf982933864dc"
 FILE = "Spotify.Downloader.dmg"
 NAME = "Spotify Downloader.app"
@@ -33,10 +34,18 @@ def _numbers(version: str) -> list[int]:
     return [int(n) for n in version.removeprefix("v").split(".")]
 
 
+def _newest() -> dict:
+    """The newest release with a signed Mac app in it. Some may only be for Windows."""
+    r = requests.get(RELEASES, timeout=30)
+    r.raise_for_status()
+    return max((x for x in r.json() if not x["prerelease"] and re.fullmatch(r"v?\d+(\.\d+)*", x["tag_name"])
+                and {FILE, FILE + ".sig"} <= {a["name"] for a in x["assets"]}), key=lambda x: _numbers(x["tag_name"]))
+
+
 def newer() -> str | None:
     """The newest version's number if it's higher than this one's, "" if it isn't, or None if GitHub can't say."""
     try:
-        tag = requests.get(LATEST, timeout=15).json()["tag_name"]
+        tag = _newest()["tag_name"]
         return tag.removeprefix("v") if _numbers(tag) > _numbers(__version__) else ""
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
         return None
@@ -56,12 +65,10 @@ def _download(version: str, target: Path, progress: Callable[[float], None]) -> 
     from Cryptodome.PublicKey import ECC
     from Cryptodome.Signature import eddsa
 
-    r = requests.get(LATEST, timeout=30)
-    r.raise_for_status()
-    release = r.json()
+    release = _newest()
     files = {a["name"]: a for a in release["assets"]}
-    if release["tag_name"].removeprefix("v") != version or not {FILE, FILE + ".sig"} <= files.keys():
-        raise UpdateError("the release has changed or isn't signed")
+    if release["tag_name"].removeprefix("v") != version:
+        raise UpdateError("the release has changed")
     r = requests.get(files[FILE + ".sig"]["browser_download_url"], timeout=30)
     r.raise_for_status()
     signature = bytes.fromhex(r.text.strip())

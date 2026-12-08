@@ -185,10 +185,13 @@ def main():
             api.notice, api.account, api.logins = "", False, 0
             time.sleep(0.6)
             start = "document.getElementById('startLogin')?.hidden"
+            text = "[...document.querySelectorAll('#empty p span')].filter(e => !e.hidden).map(e => e.textContent).join()"
             out["start_login"] = [window.evaluate_js(start)]
+            out["start_text"] = [window.evaluate_js(text)]
             window.evaluate_js("document.getElementById('startLogin')?.click()")
             time.sleep(0.6)
             out["start_login"] += [api.logins, window.evaluate_js(start)]
+            out["start_text"] += [window.evaluate_js(text)]
             api.account, api.logins = False, 0
             time.sleep(0.6)
             button = "document.getElementById('login')?.textContent"
@@ -240,7 +243,14 @@ def main():
             out["refresh"] += [window.evaluate_js(f"{refresh}?.disabled")]
             out["running"] = {"go": window.evaluate_js(PROBES["go"]), "red": window.evaluate_js("document.getElementById('go').className === 'danger'"),
                               "disabled": window.evaluate_js("document.getElementById('go').disabled")}
+            # One song half downloaded, one saved and one failed.
+            window.evaluate_js("batch = new Set(['new', 'have', 'bad']); state.new = {...state.new, status: 'downloading', progress: .5}; summary()")
+            look_at = ("(b => [document.getElementById('count')?.innerText, document.getElementById('count')?.checkVisibility(), b.offsetHeight >= 8, "
+                       "b.getAttribute('aria-valuenow'), b.getAttribute('aria-valuetext')])(document.getElementById('progress'))")
+            out["progress"] = [window.evaluate_js(look_at)]
             api.running = False
+            time.sleep(0.6)
+            out["progress"] += [window.evaluate_js(look_at)]
             api.loading, api.states, api.generation = False, {"new": State("saved", path="/x")}, 3
             window.evaluate_js("settings.apple_music = true")
             wait_for("generation === 3")

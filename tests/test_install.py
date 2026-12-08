@@ -50,10 +50,11 @@ def mac(tmp_path, monkeypatch, image):
     site = SimpleNamespace(app=app, dmg=image.good, sig=None, key=KEY, tag="v9.0")
 
     def get(url, **k):
-        if url.endswith("/releases/latest"):
+        if "/releases?" in url:
             names = ["Spotify.Downloader.dmg"] + ["Spotify.Downloader.dmg.sig"] * (site.sig != "missing")
-            return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
-                "tag_name": site.tag, "assets": [{"name": n, "browser_download_url": n, "size": len(site.dmg)} for n in names]})
+            return SimpleNamespace(raise_for_status=lambda: None, json=lambda: [
+                {"tag_name": "v9.5", "prerelease": False, "assets": [{"name": "Spotify.Downloader.Windows.exe"}]},
+                {"tag_name": site.tag, "prerelease": False, "assets": [{"name": n, "browser_download_url": n, "size": len(site.dmg)} for n in names]}])
         if url.endswith(".sig"):
             return SimpleNamespace(raise_for_status=lambda: None, text=site.sig or eddsa.new(site.key, "rfc8032").sign(SHA512.new(site.dmg)).hex())
         return SimpleNamespace(raise_for_status=lambda: None, iter_content=lambda n: (site.dmg[i:i + n] for i in range(0, len(site.dmg), n)))
@@ -151,5 +152,5 @@ def test_page_opens_if_the_app_cannot_update_itself(mac, window):
     window.get_update()
     until(lambda: window.did, 60)
     state = window.poll(0, 0)
-    assert window.did == [updates.PAGE] and state["update_step"] == ""
+    assert window.did == ["https://github.com/Benjamin-Zheng03/spotify-downloader/releases/tag/v9.0"] and state["update_step"] == ""
     assert "page" in state["error"] and version(mac) == "1.0"

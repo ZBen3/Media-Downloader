@@ -92,7 +92,7 @@ class Api:
             with self._lock:
                 self._update_step = ""
                 self._error = "The app couldn't update itself. You can download the new version from the page that just opened."
-            webbrowser.open(updates.PAGE)
+            webbrowser.open(updates.PAGE + version)
             return
         self._window.destroy()
 
