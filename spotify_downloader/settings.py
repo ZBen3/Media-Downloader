@@ -30,7 +30,7 @@ class Settings:
     quality: str = "best"  # MP3 only
     source: str = "auto"
     folder: str = str(Path.home() / "Downloads")
-    parallel: int = 4
+    at_once: int = 0  # 0 is as fast as possible. Called parallel before 1.80, when 4 was the default
     lyrics: bool = True
     lrc_files: bool = False  # called timed_lyrics in 1.70, which turned it on for everyone
     apple_music: bool = False
@@ -48,9 +48,9 @@ class Settings:
             if f.name in choices:
                 if value not in choices[f.name]:
                     continue
-            elif f.name == "parallel":
+            elif f.name == "at_once":
                 try:
-                    value = min(8, max(1, int(value)))
+                    value = min(8, max(0, int(value)))
                 except (TypeError, ValueError):
                     continue
             elif not isinstance(value, type(f.default)):
@@ -63,6 +63,8 @@ class Settings:
         try:
             data = json.loads((DATA_DIR / "settings.json").read_text("utf-8"))
             if isinstance(data, dict):
+                if data.get("parallel") in (1, 2, 3):  # lowered on purpose
+                    data.setdefault("at_once", data["parallel"])
                 s.update(data)
         except (OSError, ValueError):
             pass

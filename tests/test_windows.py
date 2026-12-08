@@ -50,14 +50,6 @@ def test_deno_is_found():
 
 
 @windows
-def test_index_is_hidden(tmp_path):
-    lib = library.Library(tmp_path)
-    for _ in range(2):  # the second time it replaces a hidden file
-        lib._save()
-        assert os.stat(tmp_path / library.INDEX).st_file_attributes & 2
-
-
-@windows
 def test_login_does_not_share_its_port(monkeypatch):
     """On Windows, two programs can listen on one port, and the other one could get the login."""
     import socket

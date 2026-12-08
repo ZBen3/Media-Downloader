@@ -209,8 +209,8 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
     <select id="theme"><option value="auto">Same as system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label class="field"><span>MP3 quality<small>Higher numbers make bigger files. The other formats ignore this.</small></span>
     <select id="quality"><option value="best">Best (variable)</option><option value="320">320 kbps</option><option value="256">256 kbps</option><option value="192">192 kbps</option><option value="128">128 kbps</option></select></label>
-  <label class="field"><span>Songs at once<small>Lower this if downloads start getting refused.</small></span>
-    <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+  <label class="field"><span>Songs at once<small>Fastest suits your computer, and goes slower with a cookies file to protect your account. Choose a low number if downloads get refused.</small></span>
+    <select id="at_once"><option value="0">Fastest</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
   <label class="field"><span>Add lyrics<small>Looks each song up on lrclib.net and stores the words in the file.</small></span><input id="lyrics" type="checkbox"></label>
   <label class="field"><span>Save timed lyrics<small>Puts an .lrc file next to each new song that has them, for players that show the words as they're sung.</small></span><input id="lrc_files" type="checkbox"></label>
   <label class="field" id="music"><span>Add to Apple Music<small>Puts finished songs in a playlist with the same name. Works with MP3, M4A and ALAC.</small></span><input id="apple_music" type="checkbox"></label>
@@ -350,7 +350,7 @@ function summary() {
 
 function showSettings() {
   document.documentElement.style.colorScheme = settings.theme === "auto" ? "" : settings.theme;
-  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).value = settings[k];
+  for (const k of ["format", "source", "quality", "at_once", "theme"]) $(k).value = settings[k];
   for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).checked = settings[k];
   $("folder").textContent = short(settings.folder); $("folder").title = settings.folder;
   $("cookieText").textContent = settings.cookies ? short(settings.cookies) : "Only needed if YouTube refuses downloads or a song is age-restricted.";
@@ -398,7 +398,7 @@ async function tick() {
   showPlaylists(r.playlists);
   $("open").disabled = r.running && !r.loading;
   for (const b of [$("refresh"), $("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
-  for (const id of ["format", "source", "folder", "quality", "parallel", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
+  for (const id of ["format", "source", "folder", "quality", "at_once", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
   const news = r.update_step || `Version ${r.update} is available.`;
   $("newer").hidden = !r.update || later;
   if ($("newer").firstChild.textContent !== news) $("newer").firstChild.textContent = news;
@@ -476,7 +476,7 @@ function wire() {
   document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; summary(); });
   document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
   const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
-  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
+  for (const k of ["format", "source", "quality", "at_once", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
   for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
   const keep = $("update_ytdlp"), change = keep.onchange;
   keep.onchange = () => { if (keep.checked) change(); else { keep.checked = true; $("sure").showModal(); } };
