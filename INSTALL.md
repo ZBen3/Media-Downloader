@@ -5,7 +5,7 @@
 
 ## On a Mac
 
-1. Download `Spotify.Downloader.dmg` from the [latest release](../../releases/latest) and
+1. Download `Media.Downloader.dmg` from the [latest release](../../releases/latest) and
    double-click it.
 2. Drag **Media Downloader** into the **Applications** folder shortcut.
 3. Eject the DMG (right-click the disk on your Desktop → Eject).
@@ -26,7 +26,7 @@ On macOS 14 and older you can also right-click the app and choose **Open**.
 
 ## On Windows
 
-1. Download `Spotify.Downloader.Windows.exe` from the
+1. Download `Media.Downloader.Windows.exe` from the
    [latest release](../../releases/latest) and open it.
 2. Windows may say it protected your PC, because the app isn't signed with a paid
    certificate. Click **More info**, then **Run anyway**.

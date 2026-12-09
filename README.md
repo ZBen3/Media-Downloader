@@ -6,10 +6,10 @@ An app for Mac and Windows that takes a Spotify link, finds each song on YouTube
 
 Download it from the [latest release](../../releases/latest), then follow [INSTALL.md](INSTALL.md):
 
-- **Mac** with Apple silicon: `Spotify.Downloader.dmg`
-- **Windows** 10 or 11, 64-bit: `Spotify.Downloader.Windows.exe`
+- **Mac** with Apple silicon: `Media.Downloader.dmg`
+- **Windows** 10 or 11, 64-bit: `Media.Downloader.Windows.exe`
 
-The app was called Spotify Downloader until version 1.80.1. The download files keep that name so older versions can still update themselves.
+The app was called Spotify Downloader until version 1.80.1. Releases also have copies of the files with that name, which installed versions use to update themselves.
 
 This project isn't connected to Spotify. You only need to log in to Spotify for long or private playlists.
 
@@ -64,7 +64,7 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 GitHub builds the Windows installer, with the steps in `.github/workflows/windows.yml`. It also runs the tests there, and installs, updates and uninstalls the app. The finished installer is under **Artifacts** on the run's page.
 
-In a release, each app needs its signature next to it: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY`, `REPO` and the project number in `RELEASES` in `updates.py`.
+A release has each app twice: as `Media.Downloader.dmg` and `Media.Downloader.Windows.exe` for people, and as `Spotify.Downloader.dmg` and `Spotify.Downloader.Windows.exe`, which the app looks for when it updates. Those two need their signatures next to them: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY`, `REPO` and the project number in `RELEASES` in `updates.py`.
 
 ## Code
 
