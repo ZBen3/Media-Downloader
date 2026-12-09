@@ -3,17 +3,18 @@
 
 [Setup]
 AppId={{BD48E7A4-0108-4564-B9C7-A3E76760050B}
-AppName=Spotify Downloader
+AppName=Media Downloader
 AppVersion={#Version}
-AppVerName=Spotify Downloader
+AppVerName=Media Downloader
 AppPublisher=Azure Innovation by Benjamin Zheng
-AppPublisherURL=https://github.com/ZBen3/spotify-downloader
-; The app checks these two before it installs an update.
+AppPublisherURL=https://github.com/ZBen3/Media-Downloader
+; The app checks these two before it installs an update. Versions up to 1.80.1 expect the old name.
 VersionInfoProductName=Spotify Downloader
 VersionInfoProductTextVersion={#Version}
 VersionInfoVersion={#Version}
 ; Only for this user, so no administrator is needed, also not for updates.
 PrivilegesRequired=lowest
+; The old name, so an update replaces the app instead of adding a second one.
 DefaultDirName={userpf}\Spotify Downloader
 ; Updating empties a folder inside this one, so it has to be the app's own.
 DisableDirPage=yes
@@ -32,6 +33,8 @@ OutputBaseFilename=Spotify.Downloader.Windows
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\lib"
+Type: files; Name: "{userprograms}\Spotify Downloader.lnk"
+Type: files; Name: "{userdesktop}\Spotify Downloader.lnk"
 
 [Files]
 Source: "app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -40,21 +43,23 @@ Source: "app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Type: filesandordirs; Name: "{app}\lib"
 
 [Icons]
-Name: "{userprograms}\Spotify Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"
-Name: "{userdesktop}\Spotify Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"; Check: WantsDesktopShortcut
+Name: "{userprograms}\Media Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"
+Name: "{userdesktop}\Media Downloader"; Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; IconFilename: "{app}\icon.ico"; AppUserModelID: "AzureInnovation.SpotifyDownloader"; Check: WantsDesktopShortcut
 
 [Run]
-Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; Description: "Open Spotify Downloader"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; Description: "Open Media Downloader"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\pythonw.exe"; Parameters: """{app}\app.py"""; Flags: nowait; Check: WizardSilent
 
 [Code]
 function OpenProcess(Access: LongWord; Inherit: LongBool; Id: LongWord): THandle; external 'OpenProcess@kernel32.dll stdcall';
 function WaitForSingleObject(Handle: THandle; Milliseconds: LongWord): LongWord; external 'WaitForSingleObject@kernel32.dll stdcall';
 
-// Updating doesn't bring back a desktop shortcut the user has deleted.
+var
+  DesktopShortcut: Boolean;
+
 function WantsDesktopShortcut: Boolean;
 begin
-  Result := (ExpandConstant('{param:WAITFOR|}') = '') or FileExists(ExpandConstant('{userdesktop}\Spotify Downloader.lnk'));
+  Result := DesktopShortcut;
 end;
 
 // An update starts while the app is still closing.
@@ -65,5 +70,8 @@ begin
   App := OpenProcess($100000, False, StrToIntDef(ExpandConstant('{param:WAITFOR|0}'), 0));
   if App <> 0 then
     WaitForSingleObject(App, 60000);
+  // Updating doesn't bring back a desktop shortcut the user has deleted. Checked here, before the old one is removed.
+  DesktopShortcut := (ExpandConstant('{param:WAITFOR|}') = '') or FileExists(ExpandConstant('{userdesktop}\Media Downloader.lnk'))
+    or FileExists(ExpandConstant('{userdesktop}\Spotify Downloader.lnk'));
   Result := True;
 end;

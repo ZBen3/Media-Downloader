@@ -60,13 +60,13 @@ def ready() -> bool:
     kernel32, user32 = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.windll.user32
     kernel32.CreateMutexW(None, False, APP_ID)  # held until the app ends; the installer looks for it too
     if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
-        if window := user32.FindWindowW(None, "Spotify Downloader"):
+        if window := user32.FindWindowW(None, "Media Downloader"):
             user32.ShowWindow(window, 9)  # SW_RESTORE
             user32.SetForegroundWindow(window)
         return False
     from webview.platforms.winforms import is_chromium
     if not is_chromium:
-        user32.MessageBoxW(None, "Spotify Downloader needs Microsoft Edge WebView2. Install it from the page "
-                           "that opens next, then open the app again.", "Spotify Downloader", 0x40)
+        user32.MessageBoxW(None, "Media Downloader needs Microsoft Edge WebView2. Install it from the page "
+                           "that opens next, then open the app again.", "Media Downloader", 0x40)
         os.startfile(WEBVIEW)
     return is_chromium

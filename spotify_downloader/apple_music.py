@@ -43,7 +43,7 @@ def add(playlist: str, files: list[Path]) -> set[Path]:
         raise RuntimeError(STUCK) from e
     if r.returncode:
         if "-1743" in r.stderr or "Not authorized" in r.stderr:
-            raise RuntimeError("Allow Spotify Downloader to control Music in System Settings → "
+            raise RuntimeError("Allow Media Downloader to control Music in System Settings → "
                                "Privacy & Security → Automation.")
         if "-1712" in r.stderr:
             raise RuntimeError(STUCK)

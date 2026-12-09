@@ -277,7 +277,7 @@ class Engine:
         if not waiting:
             self.notice = self.notice or "Every saved song is already in Music."
             return
-        name = self.collection.name if self.collection.own_folder else "Spotify Downloader"
+        name = self.collection.name if self.collection.own_folder else "Media Downloader"
         count = 0
         for start in range(0, len(waiting), 50):
             if self._cancel.is_set():

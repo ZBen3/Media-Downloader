@@ -1,4 +1,4 @@
-# Installing Spotify Downloader
+# Installing Media Downloader
 
 - [On a Mac](#on-a-mac) with Apple silicon (M1 or newer). It doesn't work on Intel Macs.
 - [On Windows](#on-windows) 10 or 11, 64-bit.
@@ -7,19 +7,19 @@
 
 1. Download `Spotify.Downloader.dmg` from the [latest release](../../releases/latest) and
    double-click it.
-2. Drag **Spotify Downloader** into the **Applications** folder shortcut.
+2. Drag **Media Downloader** into the **Applications** folder shortcut.
 3. Eject the DMG (right-click the disk on your Desktop → Eject).
-4. Open Launchpad or your Applications folder and find **Spotify Downloader**.
+4. Open Launchpad or your Applications folder and find **Media Downloader**.
 
 ### First launch on a Mac
 
 The app isn't signed through Apple's paid developer program, so macOS blocks
 it the first time. You only have to do this once:
 
-1. Double-click **Spotify Downloader** in Applications. macOS says it can't be
+1. Double-click **Media Downloader** in Applications. macOS says it can't be
    opened. Click **Done**, not "Move to Trash".
 2. Open **System Settings → Privacy & Security** and scroll down to the message
-   about Spotify Downloader.
+   about Media Downloader.
 3. Click **Open Anyway** and confirm with your password or Touch ID.
 
 On macOS 14 and older you can also right-click the app and choose **Open**.
@@ -32,7 +32,7 @@ On macOS 14 and older you can also right-click the app and choose **Open**.
    certificate. Click **More info**, then **Run anyway**.
 3. Click through the installer. It doesn't need an administrator.
 
-**Spotify Downloader** is then on your desktop and in the Start menu.
+**Media Downloader** is then on your desktop and in the Start menu.
 
 Some Windows 11 PCs have **Smart App Control** turned on, which can block the app
 without offering **Run anyway**. The app can't be used there.
@@ -69,7 +69,7 @@ always need this.
 
 ## Uninstall
 
-On a Mac, drag **Spotify Downloader** from your Applications folder to the Trash.
+On a Mac, drag **Media Downloader** from your Applications folder to the Trash.
 On Windows, open **Settings → Apps → Installed apps**, find it and choose
 **Uninstall**. Your music stays where it is.
 

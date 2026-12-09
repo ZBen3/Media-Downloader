@@ -19,10 +19,11 @@ import requests
 
 from . import __version__, settings
 
-REPO = "ZBen3/spotify-downloader"
+REPO = "ZBen3/Media-Downloader"
 PAGE = f"https://github.com/{REPO}/releases/tag/v"  # and the version
 RELEASES = "https://api.github.com/repositories/1487954251/releases?per_page=100"  # its number, which stays the same if REPO is renamed
 PUBLIC_KEY = "d8c0ce994700fc3cfa94d769b109f43281cc3f3daecc869ad2cdf982933864dc"
+# The app is called Media Downloader now, but versions up to 1.80.1 only accept an update with these names.
 FILE = "Spotify.Downloader.Windows.exe" if sys.platform == "win32" else "Spotify.Downloader.dmg"
 NAME = "Spotify Downloader.app"
 BUNDLE_ID = "com.azureinnovation.spotify-downloader"

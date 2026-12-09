@@ -457,7 +457,7 @@ def _eject_installer() -> None:
     if sys.platform == "win32":
         shutil.rmtree(DATA_DIR / "update", ignore_errors=True)
     if os.environ.get("RESOURCEPATH", "").startswith("/Applications/"):
-        for volume in Path("/Volumes").glob("Spotify Downloader*"):
+        for volume in Path("/Volumes").glob("Media Downloader*"):
             subprocess.run(["hdiutil", "detach", str(volume)], capture_output=True, timeout=10)
 
 
@@ -470,7 +470,7 @@ def run() -> None:
     for job in (api._check_for_update, api._check_playlists, downloader.update):
         threading.Thread(target=job, daemon=True).start()
     html = (resources("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
-    api._window = webview.create_window("Spotify Downloader", html=html, js_api=api,
+    api._window = webview.create_window("Media Downloader", html=html, js_api=api,
                                         width=900, height=720, min_size=(620, 440))
     api._window.events.closing += api._closing
     if sys.platform == "win32":  # the title bar has to be there first

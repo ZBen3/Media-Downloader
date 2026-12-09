@@ -152,5 +152,5 @@ def test_page_opens_if_the_app_cannot_update_itself(mac, window):
     window.get_update()
     until(lambda: window.did, 60)
     state = window.poll(0, 0)
-    assert window.did == ["https://github.com/ZBen3/spotify-downloader/releases/tag/v9.0"] and state["update_step"] == ""
+    assert window.did == ["https://github.com/ZBen3/Media-Downloader/releases/tag/v9.0"] and state["update_step"] == ""
     assert "page" in state["error"] and version(mac) == "1.0"

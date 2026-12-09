@@ -8,7 +8,7 @@ from setuptools import setup
 VERSION = re.search(r'__version__ = "(.+)"', Path("spotify_downloader/__init__.py").read_text())[1]
 
 setup(
-    name="Spotify Downloader",
+    name="Spotify Downloader",  # older versions look for this file name; build.sh sets the name people see
     app=["app.py"],
     packages=[],
     options={"py2app": {
@@ -19,6 +19,8 @@ setup(
         "excludes": ["tkinter", "pytest", "pip", "setuptools", "numpy", "PyInstaller"],
         "plist": {
             "CFBundleIdentifier": "com.azureinnovation.spotify-downloader",
+            "CFBundleDevelopmentRegion": "en",
+            "LSHasLocalizedDisplayName": True,
             "CFBundleVersion": VERSION,
             "CFBundleShortVersionString": VERSION,
             "NSHumanReadableCopyright": "© 2026 Azure Innovation by Benjamin Zheng",

@@ -86,7 +86,7 @@ def log_in(cancelled: Callable[[], bool]) -> None:
             text = ("You're logged in. You can close this tab." if "code" in answer
                     else "Login was cancelled. You can close this tab." if "error" in answer
                     else "Waiting for Spotify…")
-            body = (f"<!doctype html><meta charset=utf-8><title>Spotify Downloader</title>"
+            body = (f"<!doctype html><meta charset=utf-8><title>Media Downloader</title>"
                     f"<body style='font:17px -apple-system,system-ui;display:grid;place-items:center;height:90vh'>{text}").encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")

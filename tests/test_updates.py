@@ -1,5 +1,6 @@
 """Telling the user about a newer version on GitHub."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -60,3 +61,12 @@ def test_window_is_told(monkeypatch):
     assert api.poll(0, 0)["update"] == ""
     api._check_for_update()
     assert api.poll(0, 0)["update"] == "9.0"
+
+
+def test_the_app_has_its_new_name_but_older_versions_can_still_update_to_it():
+    root = Path(__file__).parent.parent
+    setup, build, installer = [(root / f).read_text("utf-8") for f in ("setup.py", "build.sh", "installer.iss")]
+    assert 'CFBundleDisplayName = "Media Downloader"' in build and "\nAppName=Media Downloader\n" in installer
+    # Versions up to 1.80.1 refuse an update without these.
+    assert 'name="Spotify Downloader"' in setup and '"com.azureinnovation.spotify-downloader"' in setup
+    assert "\nVersionInfoProductName=Spotify Downloader\n" in installer and "\nOutputBaseFilename=Spotify.Downloader.Windows\n" in installer

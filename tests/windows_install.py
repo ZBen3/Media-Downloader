@@ -10,9 +10,10 @@ from pathlib import Path
 
 APP = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Spotify Downloader"
 NAME = "Spotify.Downloader.Windows.exe"
-LINK = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Spotify Downloader.lnk"
+LINK = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Media Downloader.lnk"
 DESKTOP = Path(subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
-                              capture_output=True, text=True, check=True).stdout.strip()) / "Spotify Downloader.lnk"
+                              capture_output=True, text=True, check=True).stdout.strip()) / "Media Downloader.lnk"
+OLD = [link.with_name("Spotify Downloader.lnk") for link in (LINK, DESKTOP)]  # the app's name until 1.80.1
 user32 = ctypes.windll.user32
 
 # Runs inside the installed app's own Python, with GitHub and the key replaced.
@@ -48,7 +49,7 @@ def until(check, what, seconds=90):
 
 
 def window():
-    return user32.FindWindowW(None, "Spotify Downloader")
+    return user32.FindWindowW(None, "Media Downloader")
 
 
 def picture(name):
@@ -90,6 +91,14 @@ env = os.environ | {"RESOURCEPATH": str(APP)}
 shown = subprocess.run([APP / "pythonw.exe", "-m", "spotify_downloader", "--check-downloader", APP / "lib"],
                        env=env, capture_output=True, text=True, check=True, timeout=180).stdout
 print("OK: yt-dlp", shown.strip())
+
+for link, old in zip((LINK, DESKTOP), OLD):
+    link.rename(old)
+subprocess.run([Path("dist") / NAME, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/WAITFOR=0"], check=True, timeout=300)
+until(window, "it opens after an update from the old name")
+assert LINK.exists() and DESKTOP.exists() and not any(old.exists() for old in OLD)
+print("OK: the shortcuts get the new name")
+close()
 
 assert version() != "9.0"
 DESKTOP.unlink()

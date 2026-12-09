@@ -1,4 +1,4 @@
-# Spotify Downloader
+# Media Downloader
 
 An app for Mac and Windows that takes a Spotify link, finds each song on YouTube Music, YouTube or SoundCloud, and saves it with the right title, artist, album, cover and lyrics. Only download music you have the right to copy.
 
@@ -8,6 +8,8 @@ Download it from the [latest release](../../releases/latest), then follow [INSTA
 
 - **Mac** with Apple silicon: `Spotify.Downloader.dmg`
 - **Windows** 10 or 11, 64-bit: `Spotify.Downloader.Windows.exe`
+
+The app was called Spotify Downloader until version 1.80.1. The download files keep that name so older versions can still update themselves.
 
 This project isn't connected to Spotify. You only need to log in to Spotify for long or private playlists.
 

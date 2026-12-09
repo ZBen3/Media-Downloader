@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NAME="Spotify Downloader"
+NAME="Spotify Downloader"  # of the files: versions up to 1.80.1 look for it when they update
 APP="dist/$NAME.app"
 VENV="venv-build"
 
@@ -34,6 +34,9 @@ find "$VENV"/lib/python*/site-packages/*.dist-info -type f \( -iname "*licen*" -
     package="${f#*site-packages/}"
     cp "$f" "$APP/Contents/Resources/licenses/${package%%.dist-info*} $(basename "$f")"
 done
+# The name macOS shows for it.
+mkdir -p "$APP/Contents/Resources/en.lproj"
+printf 'CFBundleName = "Media Downloader";\nCFBundleDisplayName = "Media Downloader";\n' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
 codesign --force --deep --sign - "$APP"
 codesign --verify "$APP"
 
@@ -41,7 +44,7 @@ echo "==> Checking that the app starts"
 "$APP/Contents/MacOS/$NAME" --help > /dev/null
 
 echo "==> Building the disk image"
-"$VENV/bin/dmgbuild" -s dmg_settings.py "$NAME" "$NAME.new.dmg" > /dev/null
+"$VENV/bin/dmgbuild" -s dmg_settings.py "Media Downloader" "$NAME.new.dmg" > /dev/null
 mv -f "$NAME.new.dmg" "$NAME.dmg"
 rm -f "$NAME.dmg.sig"
 if [ -f "$HOME/.config/spotify-downloader/signing-key.pem" ]; then
