@@ -8,7 +8,7 @@ import pytest
 from spotify_downloader import gui, updates
 
 
-MAC, WINDOWS = [("Spotify.Downloader.dmg", "Spotify.Downloader.dmg.sig"), ("Spotify.Downloader.Windows.exe", "Spotify.Downloader.Windows.exe.sig")][::-1 if updates.FILE.endswith(".exe") else 1]  # on Windows it's the other way round
+MAC, WINDOWS = [("Media.Downloader.dmg", "Media.Downloader.dmg.sig"), ("Media.Downloader.Windows.exe", "Media.Downloader.Windows.exe.sig")][::-1 if updates.FILE.endswith(".exe") else 1]  # on Windows it's the other way round
 
 
 def release(tag, files=MAC, prerelease=False):
@@ -67,6 +67,6 @@ def test_the_app_has_its_new_name_but_older_versions_can_still_update_to_it():
     root = Path(__file__).parent.parent
     setup, build, installer = [(root / f).read_text("utf-8") for f in ("setup.py", "build.sh", "installer.iss")]
     assert 'CFBundleDisplayName = "Media Downloader"' in build and "\nAppName=Media Downloader\n" in installer
-    # Versions up to 1.80.1 refuse an update without these.
+    # Versions up to 1.81 refuse an update without these.
     assert 'name="Spotify Downloader"' in setup and '"com.azureinnovation.spotify-downloader"' in setup
-    assert "\nVersionInfoProductName=Spotify Downloader\n" in installer and "\nOutputBaseFilename=Spotify.Downloader.Windows\n" in installer
+    assert "\nVersionInfoProductName=Spotify Downloader\n" in installer and "\nOutputBaseFilename=Media.Downloader.Windows\n" in installer

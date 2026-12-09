@@ -9,7 +9,7 @@ Download it from the [latest release](../../releases/latest), then follow [INSTA
 - **Mac** with Apple silicon: `Media.Downloader.dmg`
 - **Windows** 10 or 11, 64-bit: `Media.Downloader.Windows.exe`
 
-The app was called Spotify Downloader until version 1.80.1. Releases also have copies of the files with that name, which installed versions use to update themselves.
+The app was called Spotify Downloader until version 1.80.1. Files that start with `Spotify.Downloader` in a release are only for updating older versions.
 
 This project isn't connected to Spotify. You only need to log in to Spotify for long or private playlists.
 
@@ -60,11 +60,11 @@ venv-build/bin/python -m spotify_downloader "https://open.spotify.com/album/..."
 
 ## Building
 
-`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Spotify Downloader.dmg`. It needs the newest Python 3.14 from python.org. Each build picks up the newest yt-dlp.
+`./build.sh` installs dependencies into `venv-build`, runs the tests and makes `Media Downloader.dmg`. It needs the newest Python 3.14 from python.org. Each build picks up the newest yt-dlp.
 
 GitHub builds the Windows installer, with the steps in `.github/workflows/windows.yml`. It also runs the tests there, and installs, updates and uninstalls the app. The finished installer is under **Artifacts** on the run's page.
 
-A release has each app twice: as `Media.Downloader.dmg` and `Media.Downloader.Windows.exe` for people, and as `Spotify.Downloader.dmg` and `Spotify.Downloader.Windows.exe`, which the app looks for when it updates. Those two need their signatures next to them: `Spotify.Downloader.dmg.sig` and `Spotify.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Spotify.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY`, `REPO` and the project number in `RELEASES` in `updates.py`.
+In a release, each app needs its signature next to it: `Media.Downloader.dmg.sig` and `Media.Downloader.Windows.exe.sig`. They are made with the author's key, by `build.sh` for the Mac and with `python sign.py Media.Downloader.Windows.exe` for Windows. A release can have only one of the two apps. The other one then skips it. In your own version, make a key with `python sign.py --new-key` and change `PUBLIC_KEY`, `REPO` and the project number in `RELEASES` in `updates.py`.
 
 ## Code
 

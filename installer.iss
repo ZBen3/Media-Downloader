@@ -8,7 +8,7 @@ AppVersion={#Version}
 AppVerName=Media Downloader
 AppPublisher=Azure Innovation by Benjamin Zheng
 AppPublisherURL=https://github.com/ZBen3/Media-Downloader
-; The app checks these two before it installs an update. Versions up to 1.80.1 expect the old name.
+; The app checks these two before it installs an update. Versions up to 1.81 expect the old name.
 VersionInfoProductName=Spotify Downloader
 VersionInfoProductTextVersion={#Version}
 VersionInfoVersion={#Version}
@@ -29,7 +29,7 @@ SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\icon.ico
 WizardStyle=modern
 SolidCompression=yes
-OutputBaseFilename=Spotify.Downloader.Windows
+OutputBaseFilename=Media.Downloader.Windows
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\lib"

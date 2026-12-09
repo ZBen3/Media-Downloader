@@ -1,6 +1,6 @@
 """Signs a release, so the app can tell that an update comes from its author.
 
-    python sign.py "Spotify Downloader.dmg"    writes "Spotify Downloader.dmg.sig"
+    python sign.py "Media Downloader.dmg"      writes "Media Downloader.dmg.sig"
     python sign.py --new-key                   makes the key, once
 
 The key stays on the author's Mac. Without it, no new version can be installed by

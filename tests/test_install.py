@@ -51,9 +51,9 @@ def mac(tmp_path, monkeypatch, image):
 
     def get(url, **k):
         if "/releases?" in url:
-            names = ["Spotify.Downloader.dmg"] + ["Spotify.Downloader.dmg.sig"] * (site.sig != "missing")
+            names = ["Media.Downloader.dmg"] + ["Media.Downloader.dmg.sig"] * (site.sig != "missing")
             return SimpleNamespace(raise_for_status=lambda: None, json=lambda: [
-                {"tag_name": "v9.5", "prerelease": False, "assets": [{"name": "Spotify.Downloader.Windows.exe"}]},
+                {"tag_name": "v9.5", "prerelease": False, "assets": [{"name": "Media.Downloader.Windows.exe"}]},
                 {"tag_name": site.tag, "prerelease": False, "assets": [{"name": n, "browser_download_url": n, "size": len(site.dmg)} for n in names]}])
         if url.endswith(".sig"):
             return SimpleNamespace(raise_for_status=lambda: None, text=site.sig or eddsa.new(site.key, "rfc8032").sign(SHA512.new(site.dmg)).hex())

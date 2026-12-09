@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds "Spotify Downloader.dmg" from scratch. Needs Python 3.14 from python.org.
+# Builds "Media Downloader.dmg" from scratch. Needs Python 3.14 from python.org.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NAME="Spotify Downloader"  # of the files: versions up to 1.80.1 look for it when they update
+NAME="Spotify Downloader"  # of the app's file: versions up to 1.81 look for it when they update
+DMG="Media Downloader.dmg"
 APP="dist/$NAME.app"
 VENV="venv-build"
 
@@ -44,14 +45,14 @@ echo "==> Checking that the app starts"
 "$APP/Contents/MacOS/$NAME" --help > /dev/null
 
 echo "==> Building the disk image"
-"$VENV/bin/dmgbuild" -s dmg_settings.py "Media Downloader" "$NAME.new.dmg" > /dev/null
-mv -f "$NAME.new.dmg" "$NAME.dmg"
-rm -f "$NAME.dmg.sig"
+"$VENV/bin/dmgbuild" -s dmg_settings.py "Media Downloader" "new.dmg" > /dev/null
+mv -f "new.dmg" "$DMG"
+rm -f "$DMG.sig"
 if [ -f "$HOME/.config/spotify-downloader/signing-key.pem" ]; then
-    "$VENV/bin/python" sign.py "$NAME.dmg"
+    "$VENV/bin/python" sign.py "$DMG"
 else
     echo "No signing key, so the app won't install this build as an update."
 fi
 rm -f build.log
 
-du -sh "$APP" "$NAME.dmg"
+du -sh "$APP" "$DMG"

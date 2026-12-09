@@ -1,7 +1,7 @@
 """dmgbuild settings for the Media Downloader installer.
 
 Used by build.sh:
-    dmgbuild -s dmg_settings.py "Media Downloader" "Spotify Downloader.dmg"
+    dmgbuild -s dmg_settings.py "Media Downloader" "Media Downloader.dmg"
 """
 import os
 

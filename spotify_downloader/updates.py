@@ -23,8 +23,8 @@ REPO = "ZBen3/Media-Downloader"
 PAGE = f"https://github.com/{REPO}/releases/tag/v"  # and the version
 RELEASES = "https://api.github.com/repositories/1487954251/releases?per_page=100"  # its number, which stays the same if REPO is renamed
 PUBLIC_KEY = "d8c0ce994700fc3cfa94d769b109f43281cc3f3daecc869ad2cdf982933864dc"
-# The app is called Media Downloader now, but versions up to 1.80.1 only accept an update with these names.
-FILE = "Spotify.Downloader.Windows.exe" if sys.platform == "win32" else "Spotify.Downloader.dmg"
+FILE = "Media.Downloader.Windows.exe" if sys.platform == "win32" else "Media.Downloader.dmg"
+# The app is called Media Downloader now, but versions up to 1.81 only accept an update with these names.
 NAME = "Spotify Downloader.app"
 BUNDLE_ID = "com.azureinnovation.spotify-downloader"
 
@@ -110,7 +110,7 @@ def prepared(version: str, progress: Callable[[float], None]) -> Iterator[Path]:
         new.parent.mkdir(parents=True, exist_ok=True)
         _download(version, new, progress)
         # An old release is signed too, so the number has to be right as well.
-        if _about(new) != ("Spotify Downloader", version):
+        if _about(new) not in (("Media Downloader", version), ("Spotify Downloader", version)):
             raise UpdateError("the file holds something else")
         yield new
         return

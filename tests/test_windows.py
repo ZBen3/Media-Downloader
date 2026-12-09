@@ -98,7 +98,7 @@ def test_only_an_installed_copy_updates_itself(tmp_path, monkeypatch):
 
 
 @windows
-@pytest.mark.parametrize("product, number, good", [("Spotify Downloader", "9.0", True), ("Spotify Downloader", "1.2", False), ("Other", "9.0", False)])
+@pytest.mark.parametrize("product, number, good", [("Media Downloader", "9.0", True), ("Spotify Downloader", "9.0", True), ("Spotify Downloader", "1.2", False), ("Other", "9.0", False)])
 def test_installer_has_to_be_the_right_one(tmp_path, monkeypatch, product, number, good):
     (tmp_path / "unins000.exe").write_text("")
     monkeypatch.setenv("RESOURCEPATH", str(tmp_path))

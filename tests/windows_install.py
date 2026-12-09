@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 APP = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Spotify Downloader"
-NAME = "Spotify.Downloader.Windows.exe"
+NAME = "Media.Downloader.Windows.exe"
 LINK = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Media Downloader.lnk"
 DESKTOP = Path(subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
                               capture_output=True, text=True, check=True).stdout.strip()) / "Media Downloader.lnk"
