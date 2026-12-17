@@ -34,7 +34,7 @@ jobs:
           curl -fsSo python.zip "https://www.python.org/ftp/python/$PYTHON/python-$PYTHON-embed-amd64.zip"
           echo "$PYTHON_SHA256 *python.zip" | sha256sum -c
           mkdir -p app/bin app/licenses
-          unzip -q python.zip -d app
+          python -m zipfile -e python.zip app
           printf 'python314.zip\n.\nlib\n' > app/python314._pth
           python -m pip install -q --target app/lib -r requirements.txt
           # YouTube downloads need a JavaScript runtime, so ship one.
