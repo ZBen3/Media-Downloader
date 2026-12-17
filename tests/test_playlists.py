@@ -345,3 +345,13 @@ def test_nothing_is_cleared_while_downloading(api, web, offline):  # noqa: F811
     assert api._engine
     api.stop()
     idle(api)
+
+
+def test_saved_playlists_keep_their_cover(api, web, monkeypatch):
+    real = gui.load
+    monkeypatch.setattr(gui, "load", lambda *a, **k: (c := real(*a), setattr(c, "cover", "https://i/cover"))[0])
+    web["a"] = ("A", ["One"])
+    get(api, "a")
+    assert gui.Api().poll(0, 0)["playlists"] == [{"link": "a", "name": "A", "cover": "https://i/cover"}]
+    settings.save_playlists({"a": {"name": "A", "folder": "/x", "format": "mp3", "skip": []}})  # as saved by 1.81, which had no covers
+    assert gui.Api().poll(0, 0)["playlists"] == [{"link": "a", "name": "A", "cover": ""}]

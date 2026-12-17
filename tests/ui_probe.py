@@ -35,6 +35,7 @@ class FakeApi:
     skip = []
     updated = got = logins = refreshed = 0
     account = False
+    lists = [{"link": "a", "name": "Road Trip", "cover": ""}]
     notice = update_step = ""
     generation = 1
     running = False
@@ -50,6 +51,9 @@ class FakeApi:
         else:
             self.changed.append(values)
         return asdict(Settings()) | values
+
+    def forget(self, link):
+        self.lists = []
 
     def refresh(self):
         self.refreshed += 1
@@ -78,7 +82,7 @@ class FakeApi:
     def poll(self, generation, rev):
         out = {"generation": self.generation, "loading": self.loading, "error": "", "update": "9.9", "update_step": self.update_step, "account": self.account, "login": False, "login_error": "",
                "running": self.running, "notice": self.notice, "ask_login": bool(self.notice), "folder": "/x", "rev": 1, "changes": {},
-               "step": "", "playlists": [{"link": "a", "name": "Road Trip"}]}
+               "step": "", "playlists": self.lists}
         if self.cleared:
             del out["changes"], out["rev"], out["folder"]
         elif generation != self.generation:
@@ -187,12 +191,9 @@ def main():
                 time.sleep(0.6)
                 out[theme] = {"page": window.evaluate_js("getComputedStyle(document.body).backgroundColor"),
                               "title_bar": str(window.native.effectiveAppearance().name()) if MAC else window.native.is_dark_theme()}
-            window.evaluate_js("document.getElementById('listsBtn').click()")
-            out["playlists"] = {"shown": window.evaluate_js("document.getElementById('saved').innerText"),
-                                "focused_inside": window.evaluate_js("document.getElementById('lists').contains(document.activeElement)")}
-            window.evaluate_js("document.querySelector('#lists .update').click()")
+            window.evaluate_js("document.querySelector('.update').click()")
             time.sleep(0.3)
-            out["playlists"] |= {"updated": api.updated, "closed": not window.evaluate_js("document.getElementById('lists').open")}
+            out["playlists"] = {"shown": window.evaluate_js("document.getElementById('saved').textContent"), "updated": api.updated}
             ask = "document.getElementById('ask')?.checkVisibility()"
             out["ask"] = [window.evaluate_js(ask)]
             api.notice = "Only 100."
@@ -299,6 +300,16 @@ def main():
             api.cleared, api.generation = False, api.generation + 1
             time.sleep(0.6)
             out["clear"] += [window.evaluate_js(screen)]
+            window.evaluate_js("document.getElementById('home').click()")
+            time.sleep(0.6)
+            out["home"] = window.evaluate_js(screen)
+            api.opened.clear()
+            window.evaluate_js("document.querySelector('.tile').click()")
+            time.sleep(0.6)
+            out["playlists"]["opened"] = list(api.opened)
+            window.evaluate_js("document.querySelector('.remove').click()")
+            time.sleep(0.6)
+            out["playlists"]["after_remove"] = window.evaluate_js("document.getElementById('shelf').hidden")
             out["music"] = window.evaluate_js("document.getElementById('music').hidden")
             if not MAC:
                 real = gui.Api()

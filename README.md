@@ -4,7 +4,7 @@ An app for Mac and Windows that takes a Spotify link, finds each song on YouTube
 
 https://github.com/user-attachments/assets/e5ef4542-4cbe-4792-87fc-a0a400abfc63
 
-![The app downloading a playlist, with three songs saved and the rest in progress](docs/screenshot.png)
+![The start screen in winter: snowy mountains above six saved playlists](docs/screenshot.png)
 
 Download it from the [latest release](../../releases/latest), then follow [INSTALL.md](INSTALL.md):
 
@@ -21,7 +21,8 @@ Paste a link, or drag it from your browser and drop it on the window. The button
 
 - Public Spotify playlists, albums and songs, including short `spotify.link` addresses. Without a login, Spotify only shows the first 100 songs of a playlist
 - With your own Spotify account logged in under Settings: playlists of any length, your private playlists and Liked Songs (`https://open.spotify.com/collection/tracks`)
-- YouTube and SoundCloud links. If SoundCloud only offers a 30-second preview, the app looks for the full song elsewhere
+- YouTube videos and playlists, saved as music (MP3 unless you pick another format), without the picture
+- SoundCloud links. If SoundCloud only offers a 30-second preview, the app looks for the full song elsewhere
 - A song name, to search
 - A `.csv` from Exportify, TuneMyMusic or Chosic, or your own with `name,artist` columns
 - A `.txt` with one YouTube or SoundCloud link per line
@@ -30,12 +31,13 @@ Paste a link, or drag it from your browser and drop it on the window. The button
 
 - **Matching:** a result must agree on title, artist and length. Live versions, covers, remixes and sped-up copies are rejected unless that's what you asked for. If nothing is a sure match, the song is marked and you choose.
 - **Opening a playlist again** only downloads what's missing. Files from version 1.0 are recognised.
+- **Start screen:** your saved playlists are here, each with its cover. Click one to open it. The house button at the top left brings you back.
 - **Get new songs** checks every saved playlist and downloads what's missing. A playlist is saved when you download it, unless you leave out more than half of its songs. Each one keeps its own folder and format, and songs you unticked stay out. When the app opens, it tells you which of them have new songs, and downloads nothing until you ask. Albums and song-list files aren't saved.
 - **Speed:** YouTube makes every download wait 5 seconds, so the app works on 4 songs at once. Turn on **Acceleration** in Settings for up to 16, depending on your computer. It isn't used with a cookies file, because YouTube can ban accounts that go too fast.
 - **YouTube's limit:** without an account, YouTube allows roughly 300 songs an hour. When you reach that, the app waits an hour and continues by itself, as long as you leave it open.
 - **Long downloads:** the computer stays awake until they finish, unless you close the lid or run out of battery. If you're in another app, the Dock icon bounces when they're done, or the taskbar button flashes on Windows.
 - **Timed lyrics:** with this turned on in Settings, each new song that has them gets an `.lrc` file with the same name. Players that support these show the words as they're sung. Apple Music doesn't.
-- **Refresh,** the round arrow at the top left, looks for new songs in your saved playlists and the one you have open, and for a new version of the app. It downloads nothing.
+- **Refresh,** the round arrow left of the box, looks for new songs in your saved playlists and the one you have open, and for a new version of the app. It downloads nothing.
 - **Playlist file:** each playlist or album folder gets an `.m3u8` file, so players such as VLC keep the order. It's hidden, like the `.spotify-downloader.json` file that remembers which songs you have. To see it, press **Cmd+Shift+.** in Finder, or on Windows turn off **Hide protected operating system files** in File Explorer's folder options.
 - **Apple Music,** only on the Mac: with this turned on in Settings, finished songs are added to the Music app. If everything is already downloaded, the button becomes **Add to Music**.
 - **Spotify login:** optional. You log in on Spotify's own page in your browser, so the app never sees your password. It can read your playlists and Liked Songs but not change them, and the login is stored only on your computer. Spotify's page shows the name [Exportify](https://exportify.app), because the app uses that project's registration with Spotify. The two aren't connected.

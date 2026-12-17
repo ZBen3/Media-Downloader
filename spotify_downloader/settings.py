@@ -79,6 +79,7 @@ def load_playlists() -> dict[str, dict]:
     try:
         data = json.loads((DATA_DIR / "playlists.json").read_text("utf-8"))
         return {link: {"name": str(p["name"]), "folder": str(p["folder"]), "skip": list(p["skip"]),
+                       "cover": str(p.get("cover", "")),  # not in lists saved before 1.90
                        "seen": list(p.get("seen", [])),  # not in lists saved before 1.6
                        "format": p["format"] if p["format"] in FORMATS else Settings.format}
                 for link, p in data.items()}

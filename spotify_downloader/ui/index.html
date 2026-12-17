@@ -7,26 +7,28 @@
 <style>
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f7f8f7, #151816);
-  --raised: light-dark(#ffffff, #1f2421);
-  --hover: light-dark(#edf0ee, #252b27);
-  --line: light-dark(#dde2df, #2e3531);
-  --edge: light-dark(#87938c, #6a776f); /* outline of things you can edit: 3:1 */
-  --text: light-dark(#17201b, #eef2ef);
-  --dim: light-dark(#58655e, #9daaa2);
-  --accent: light-dark(#0b7a3b, #2fd06f);
-  --on-accent: light-dark(#ffffff, #06210f);
-  --warn: light-dark(#8f5a00, #f0b455);
-  --bad: light-dark(#b3261e, #ff8a80);
+  --bg: light-dark(#f3f8fc, #0b1724); /* a snowy morning, a winter night */
+  --raised: light-dark(#ffffff, #13253a);
+  --hover: light-dark(#e3edf6, #1a3049);
+  --line: light-dark(#d0deea, #24405c);
+  --edge: light-dark(#75899b, #6685a1); /* outline of things you can edit: 3:1 */
+  --text: light-dark(#10273b, #eaf3fa);
+  --dim: light-dark(#4a6175, #a3bacd);
+  --accent: light-dark(#0d5f9e, #8fd3f7);
+  --on-accent: light-dark(#ffffff, #07192a);
+  --warn: light-dark(#875200, #f5c06a);
+  --bad: light-dark(#b3261e, #ff9a92);
+  --sky: light-dark(#86b9df, #071120);
+  --horizon: light-dark(#e2eff8, #1d4a6b);
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; caret-color: var(--accent); }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-body { display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+body { position: relative; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
   font: 13px/1.4 -apple-system, system-ui, sans-serif; cursor: default; -webkit-user-select: none; user-select: none; }
 [hidden] { display: none !important; }
 button, select, input { font: inherit; color: inherit; }
-button, select { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); white-space: nowrap; }
+button, select { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled, select:disabled { opacity: .5; }
 button:active:not(:disabled) { background: var(--line); }
@@ -47,23 +49,53 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 #query { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--raised); font-size: 14px; }
 #query::placeholder { color: var(--dim); opacity: 1; }
 #bar button { height: 36px; }
-#refresh { display: grid; place-items: center; flex: none; width: 36px; padding: 0; }
+#bar .icon { display: grid; place-items: center; flex: none; width: 36px; padding: 0; }
+#bar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#scene { position: absolute; inset: 0 0 auto; height: max(310px, 56vh); z-index: -1; overflow: hidden; background: linear-gradient(var(--sky), var(--horizon) 80%); }
+body:has(#shelf[hidden]) #scene { height: calc(100% - 53px); }
+#scene svg { position: absolute; bottom: 0; width: 100%; height: calc(100% - 205px); max-height: 400px; } /* below the text */
+.far { fill: light-dark(#8fb2cd, #17344f); } .far .lit { fill: light-dark(#a9c7dd, #1e4161); } .far .cap { fill: light-dark(#f2f8fc, #7fa5c2); }
+.near { fill: light-dark(#55809f, #0f2840); } .near .lit { fill: light-dark(#6a94b3, #16354f); } .near .cap { fill: light-dark(#ffffff, #b4d0e3); }
+.far .cap, .near .cap { fill-opacity: .92; }
+.trees { fill: light-dark(#1f4a63, #071b2c); }
+.ground { fill: var(--bg); }
+#snow { position: absolute; inset: 0; -webkit-mask: radial-gradient(330px 105px at 50% 160px, transparent 75%, #000); mask: radial-gradient(330px 105px at 50% 160px, transparent 75%, #000); } /* none behind the text */
+.snow { position: absolute; inset: -420px 0 0; animation: fall 24s linear infinite; background-size: 460px 420px; opacity: .85;
+  background-image: radial-gradient(circle at 34px 401px, #fff 1.9px, transparent 2.6px), radial-gradient(circle at 202px 269px, #fff 1.2px, transparent 1.9px), radial-gradient(circle at 338px 102px, #fff 1.2px, transparent 1.9px),
+    radial-gradient(circle at 56px 335px, #fff 1.9px, transparent 2.6px), radial-gradient(circle at 233px 194px, #fff 2.4px, transparent 3.1px), radial-gradient(circle at 394px 36px, #fff 1.5px, transparent 2.2px),
+    radial-gradient(circle at 97px 284px, #fff 2.4px, transparent 3.1px), radial-gradient(circle at 271px 133px, #fff 2.4px, transparent 3.1px), radial-gradient(circle at 421px 367px, #fff 1.5px, transparent 2.2px),
+    radial-gradient(circle at 187px 253px, #fff 2.4px, transparent 3.1px), radial-gradient(circle at 313px 73px, #fff 1.2px, transparent 1.9px), radial-gradient(circle at 42px 319px, #fff 1.5px, transparent 2.2px),
+    radial-gradient(circle at 209px 167px, #fff 1.9px, transparent 2.6px); }
+.snow + .snow { background-size: 310px 420px; background-position: 137px 0; animation-duration: 41s; animation-delay: -17s; opacity: .45; }
+@keyframes fall { to { transform: translateY(420px); } }
 
-#note, #newer { display: flex; gap: 12px; align-items: center; margin: 0 18px 12px; padding: 9px 12px; border-radius: 8px;
-  background: var(--raised); border: 1px solid var(--line); -webkit-user-select: text; user-select: text; }
-#note.error { color: var(--bad); }
-#note span, #newer span { flex: 1; }
-
-#empty { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; padding: 24px; }
-#empty h1 { margin: 0; font-size: 22px; font-weight: 650; text-wrap: balance; }
-#empty p { margin: 0 0 12px; max-width: 46ch; color: var(--dim); text-wrap: pretty; }
-#empty div { display: flex; gap: 8px; }
+#empty { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+#hello { flex: 1 0 auto; min-height: calc(max(310px, 56vh) - 64px); display: grid; align-content: start; justify-items: center; gap: 8px; padding: 5vh 24px 0; text-align: center; }
+#empty h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+#hello p { margin: 0 0 10px; max-width: 56ch; text-wrap: pretty; }
+#hello div { display: flex; gap: 8px; }
+#hello button { height: 40px; padding: 0 20px; font-size: 14px; }
+#shelf { flex: none; padding: 4px 18px 18px; }
+#shelf header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#shelf h2 { margin: 0; font-size: 16px; font-weight: 650; }
+#saved { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 16px 14px; margin: 0; padding: 0; list-style: none; }
+#saved li { position: relative; min-width: 0; }
+#saved .tile { display: block; width: 100%; height: auto; padding: 0; border: 0; border-radius: 10px; background: none; text-align: left; }
+#saved .tile:disabled { opacity: .5; }
+#saved .art { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 10px; object-fit: cover; background: var(--hover); color: var(--dim); transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+#saved .tile:hover:not(:disabled) .art { transform: translateY(-3px); }
+#saved .art svg { width: 34px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#saved b { display: block; font-weight: 600; }
+#saved .remove { position: absolute; top: 6px; right: 6px; height: 26px; padding: 0 9px; opacity: 0; }
+#saved li:hover .remove, #saved li:focus-within .remove { opacity: 1; }
 
 #list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#head { display: flex; gap: 16px; align-items: center; padding: 2px 18px 8px; }
-#cover { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; background: var(--hover); flex: none; }
+#glow { position: absolute; inset: 0 0 auto; width: 100%; height: 270px; z-index: -1; object-fit: cover; opacity: .28; filter: blur(44px) saturate(1.4); -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); pointer-events: none; }
+#head { display: flex; gap: 18px; align-items: center; padding: 2px 18px 12px; }
+#head .dim { color: var(--text); } /* it sits on the cover's colours */
+#cover { width: 112px; height: 112px; border-radius: 10px; box-shadow: 0 8px 22px rgb(6 22 38 / .28); object-fit: cover; background: var(--hover); flex: none; }
 #head > div { flex: 1; min-width: 0; }
-#name { margin: 0 0 2px; font-size: 20px; line-height: 1.25; font-weight: 650; }
+#name { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
 #go { height: 38px; padding: 0 18px; font-size: 14px; }
 #work { display: flex; align-items: center; gap: 12px; height: 20px; margin: 0 18px; }
 #progress { flex: 1; overflow: hidden; border-radius: 4px; }
@@ -109,7 +141,7 @@ input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(-
 #foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--line); }
 #foot label { display: flex; align-items: center; gap: 7px; color: var(--dim); white-space: nowrap; }
 #foot label select { color: var(--text); }
-#foot label + label { margin-left: 8px; }
+#foot label { margin-right: 8px; }
 #folder { flex: 0 1 auto; max-width: 260px; }
 #foot .gap { flex: 1; }
 #foot > .dim { white-space: nowrap; }
@@ -132,19 +164,23 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 .field small { display: block; font-size: 12px; color: var(--dim); text-wrap: pretty; }
 .field .act { display: flex; gap: 6px; flex: none; }
 
-@media (max-width: 760px) { .row { grid-template-columns: 15px 38px minmax(0, 1fr) auto; } .no-art .row { grid-template-columns: 15px minmax(0, 1fr) auto; } .row .time { display: none; } .status { max-width: 170px; } #folder { max-width: 130px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 760px) { .row { grid-template-columns: 15px 38px minmax(0, 1fr) auto; } .no-art .row { grid-template-columns: 15px minmax(0, 1fr) auto; } .row .time { display: none; } #cover { width: 76px; height: 76px; } #name { font-size: 20px; } #empty h1 { font-size: 24px; } .status { max-width: 170px; } #folder { max-width: 130px; } }
+@media (max-height: 520px) { #head { padding-bottom: 4px; } #cover { width: 56px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 
+<div id="scene" aria-hidden="true"><svg viewBox="0 0 1600 520" preserveAspectRatio="none"><g class="far"><path d="M-160 520L-119 483L-74 436L-28 386L40 342L79 302L122 259L170 215L208 263L250 298L293 342L347 395L391 428L433 483L484 520zM160 520L213 471L272 411L311 367L357 313L407 259L474 210L520 150L578 203L610 250L667 309L705 368L764 417L806 463L862 520zM600 520L653 471L687 426L735 379L787 333L838 285L874 236L930 195L966 242L1016 292L1064 337L1120 375L1143 422L1196 475L1244 520zM890 520L950 463L1004 400L1051 350L1117 285L1174 238L1239 177L1290 120L1341 175L1391 229L1451 285L1513 352L1565 398L1612 462L1670 520zM1300 520L1337 476L1387 443L1426 401L1479 354L1517 319L1563 269L1600 230L1648 268L1679 319L1729 352L1758 397L1811 439L1853 481L1885 520z"/><path class="lit" d="M-160 520L-119 483L-74 436L-28 386L40 342L79 302L122 259L170 215L162 268L179 320L184 371L196 421L216 471L210 520zM160 520L213 471L272 411L311 367L357 313L407 259L474 210L520 150L510 208L526 272L537 342L563 390L552 451L563 520zM600 520L653 471L687 426L735 379L787 333L838 285L874 236L930 195L945 246L959 293L961 352L969 402L978 471L970 520zM890 520L950 463L1004 400L1051 350L1117 285L1174 238L1239 177L1290 120L1282 198L1316 253L1322 313L1311 387L1340 457L1338 520zM1300 520L1337 476L1387 443L1426 401L1479 354L1517 319L1563 269L1600 230L1616 280L1608 325L1618 376L1634 419L1617 476L1636 520z"/><path class="cap" d="M40 342L79 302L122 259L170 215L208 263L250 298L293 342L257 287L221 334L185 304L149 343L112 288L76 352zM407 259L474 210L520 150L578 203L610 250L581 250L552 317L523 239L494 312L465 241L436 293zM838 285L874 236L930 195L966 242L1016 292L991 290L965 333L940 273L914 342L889 278L863 322zM1117 285L1174 238L1239 177L1290 120L1341 175L1391 229L1451 285L1404 211L1356 291L1308 235L1260 295L1213 236L1165 301zM1517 319L1563 269L1600 230L1648 268L1679 319L1656 301L1632 350L1609 298L1586 358L1563 301L1540 348z"/></g><g class="near"><path d="M-310 520L-256 489L-221 463L-171 424L-111 398L-69 359L-20 333L20 300L72 330L116 367L152 396L206 433L254 461L280 490L334 520zM60 520L110 489L150 451L185 412L228 378L275 340L322 308L360 275L394 307L439 344L488 375L517 412L557 453L596 479L645 520zM490 520L534 488L574 467L608 438L653 412L690 389L725 363L760 330L796 356L840 385L866 413L906 434L950 466L989 493L1016 520zM800 520L850 481L884 455L929 428L981 390L1039 350L1085 317L1120 290L1166 325L1218 354L1260 391L1293 417L1331 452L1377 485L1424 520zM1180 520L1232 490L1273 450L1325 416L1371 385L1411 352L1458 316L1500 285L1545 322L1584 353L1629 385L1671 420L1722 448L1753 491L1804 520z"/><path class="lit" d="M-310 520L-256 489L-221 463L-171 424L-111 398L-69 359L-20 333L20 300L33 328L32 381L53 418L33 449L65 486L60 520zM60 520L110 489L150 451L185 412L228 378L275 340L322 308L360 275L368 320L382 358L373 404L391 438L392 487L396 520zM490 520L534 488L574 467L608 438L653 412L690 389L725 363L760 330L777 358L763 394L783 430L786 451L784 481L792 520zM800 520L850 481L884 455L929 428L981 390L1039 350L1085 317L1120 290L1136 326L1137 358L1128 409L1158 440L1137 477L1158 520zM1180 520L1232 490L1273 450L1325 416L1371 385L1411 352L1458 316L1500 285L1493 330L1521 358L1524 398L1538 436L1520 472L1538 520z"/><path class="cap" d="M-69 359L-20 333L20 300L72 330L116 367L90 347L63 373L37 354L11 384L-16 351L-42 378zM275 340L322 308L360 275L394 307L439 344L416 337L392 369L369 325L345 361L322 328L298 359zM690 389L725 363L760 330L796 356L840 385L818 371L797 403L776 371L754 401L733 374L712 394zM1039 350L1085 317L1120 290L1166 325L1218 354L1192 339L1167 371L1141 342L1116 370L1090 343L1065 377zM1411 352L1458 316L1500 285L1545 322L1584 353L1559 340L1535 366L1510 335L1485 376L1461 341L1436 373z"/></g><path class="trees" d="M8 341L17 378L12 378L24 410L15 410L32 445L19 445L-3 445L-16 445L0 410L-8 410L4 378L-1 378zM46 363L54 396L50 396L60 423L53 423L67 455L56 455L36 455L25 455L39 423L32 423L42 396L38 396zM68 343L77 382L72 382L84 413L76 413L92 450L79 450L56 450L43 450L60 413L52 413L64 382L59 382zM114 376L121 405L118 405L127 430L120 430L133 457L123 457L105 457L96 457L108 430L102 430L111 405L108 405zM134 358L142 395L138 395L149 425L141 425L157 460L145 460L122 460L110 460L126 425L118 425L129 395L125 395zM178 365L186 399L182 399L193 428L185 428L200 461L189 461L168 461L156 461L171 428L164 428L175 399L170 399zM189 386L195 414L192 414L201 437L195 437L207 464L198 464L180 464L171 464L183 437L177 437L186 414L183 414zM242 379L249 410L245 410L255 435L248 435L261 464L251 464L232 464L222 464L235 435L229 435L238 410L234 410zM264 381L271 411L268 411L277 436L271 436L284 465L274 465L255 465L245 465L258 436L252 436L261 411L258 411zM299 393L305 419L302 419L310 440L304 440L316 465L307 465L291 465L282 465L294 440L288 440L296 419L293 419zM315 395L321 422L318 422L326 445L320 445L332 471L323 471L306 471L297 471L309 445L303 445L312 422L309 422zM351 401L357 427L354 427L362 448L356 448L368 473L359 473L343 473L334 473L346 448L340 448L348 427L345 427zM384 402L390 428L387 428L395 449L389 449L400 474L392 474L376 474L367 474L379 449L373 449L381 428L378 428zM420 411L425 435L422 435L429 454L424 454L434 476L427 476L413 476L405 476L415 454L410 454L417 435L414 435zM459 417L464 439L462 439L468 457L464 457L473 478L466 478L452 478L445 478L455 457L450 457L457 439L454 439zM1150 407L1156 432L1153 432L1161 454L1155 454L1166 478L1158 478L1142 478L1134 478L1145 454L1139 454L1147 432L1144 432zM1178 402L1184 427L1181 427L1189 449L1183 449L1194 473L1186 473L1170 473L1161 473L1173 449L1167 449L1175 427L1172 427zM1214 407L1219 430L1216 430L1224 450L1219 450L1229 472L1221 472L1207 472L1199 472L1209 450L1204 450L1211 430L1209 430zM1242 394L1249 422L1245 422L1254 446L1248 446L1260 473L1251 473L1233 473L1224 473L1236 446L1230 446L1239 422L1236 422zM1284 390L1291 420L1288 420L1297 445L1291 445L1304 473L1294 473L1275 473L1265 473L1278 445L1272 445L1281 420L1278 420zM1309 388L1316 417L1312 417L1321 441L1315 441L1328 468L1318 468L1300 468L1291 468L1303 441L1297 441L1306 417L1302 417zM1331 382L1338 413L1334 413L1344 439L1337 439L1351 468L1340 468L1321 468L1311 468L1325 439L1318 439L1327 413L1324 413zM1361 386L1368 414L1364 414L1373 437L1367 437L1379 463L1370 463L1353 463L1344 463L1356 437L1350 437L1358 414L1355 414zM1408 372L1415 404L1411 404L1421 430L1414 430L1428 460L1417 460L1398 460L1388 460L1401 430L1394 430L1404 404L1400 404zM1439 369L1446 401L1442 401L1452 428L1445 428L1459 458L1449 458L1429 458L1418 458L1432 428L1425 428L1435 401L1431 401zM1465 354L1473 390L1469 390L1480 421L1472 421L1488 456L1476 456L1453 456L1441 456L1457 421L1449 421L1461 390L1456 390zM1491 365L1499 399L1495 399L1506 427L1498 427L1513 459L1502 459L1481 459L1470 459L1484 427L1477 427L1488 399L1483 399zM1541 362L1548 396L1544 396L1555 423L1548 423L1562 455L1551 455L1531 455L1519 455L1534 423L1527 423L1537 396L1533 396zM1552 362L1560 395L1556 395L1566 423L1559 423L1574 455L1562 455L1542 455L1531 455L1545 423L1538 423L1549 395L1545 395zM1598 351L1606 386L1602 386L1613 416L1605 416L1621 449L1609 449L1587 449L1576 449L1591 416L1583 416L1594 386L1590 386z"/><path class="ground" d="M0 440C260 425 470 478 800 476S1360 425 1600 442V522H0z"/></svg><div id="snow"><div class="snow"></div><div class="snow"></div></div></div>
+<img id="glow" alt="" hidden>
+
 <form id="bar">
-  <button id="refresh" type="button" aria-label="Check for new songs and app updates" title="Check for new songs and app updates"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8L13.5 5.5M13.5 2v3.5H10"/></svg></button>
-  <input id="query" type="text" aria-label="Link or song name" placeholder="Paste a link or song name" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="home" class="icon" type="button" aria-label="Start screen" title="Start screen" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m2 7.5 6-5 6 5M3.700 6.500v7h8.600v-7"/></svg></button>
+  <button id="refresh" class="icon" type="button" aria-label="Check for new songs and app updates" title="Check for new songs and app updates"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8L13.5 5.5M13.5 2v3.5H10"/></svg></button>
+  <input id="query" type="text" aria-label="Link or name" placeholder="Paste a link or type a name" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button id="open" class="primary">Paste</button>
-  <button id="file" type="button" title="Open a .csv or .txt song list">Open file…</button>
-  <button id="listsBtn" type="button" hidden>Playlists</button>
-  <button id="settingsBtn" type="button">Settings</button>
+  <button id="file" class="icon" type="button" aria-label="Open a song list (.csv or .txt)" title="Open a song list (.csv or .txt)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.800 12.800v-9.600h4.200l1.500 1.800h6.700v7.800z"/></svg></button>
+  <button id="settingsBtn" class="icon" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 4.500h7M12.500 4.500h2M1.500 11.500h2M7.500 11.500h7"/><circle cx="10.500" cy="4.500" r="2"/><circle cx="5.500" cy="11.500" r="2"/></svg></button>
 </form>
 
 <div id="note" role="status" hidden><span></span><button id="ask" type="button" hidden>Log in</button><button class="plain" type="button">Dismiss</button></div>
@@ -152,9 +188,15 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
 <div id="newer" role="status" hidden><span></span><button class="plain" type="button">Not now</button><button class="primary" type="button">Update</button></div>
 
 <main id="empty">
-  <h1>Paste or drop a Spotify link to start</h1>
-  <p><span id="loggedOut">Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs.</span><span id="loggedIn" hidden>You're logged in to Spotify, so long playlists, private playlists and Liked Songs work too.</span> You can also open YouTube and SoundCloud links, and song lists saved as .csv or .txt files.</p>
-  <div><button id="paste" class="primary">Paste link</button><button id="startLogin" hidden>Log in to Spotify</button><button class="update" hidden title="Checks your saved playlists and downloads what's new">Get new songs</button></div>
+  <div id="hello">
+    <h1>Paste a link to save its music</h1>
+    <p><span id="loggedOut">Public playlists, albums and songs work without a login. Log in for playlists over 100 songs, private playlists and Liked Songs.</span><span id="loggedIn" hidden>You're logged in to Spotify, so long playlists, private playlists and Liked Songs work too.</span> You can also save YouTube videos and playlists as MP3, and open SoundCloud links and song lists (.csv or .txt).</p>
+    <div><button id="paste" class="primary">Paste link</button><button id="startLogin" hidden>Log in to Spotify</button></div>
+  </div>
+  <section id="shelf" aria-labelledby="shelfTitle" hidden>
+    <header><h2 id="shelfTitle">Your playlists</h2><button class="update" title="Checks these playlists and downloads what's new">Get new songs</button></header>
+    <ul id="saved"></ul>
+  </section>
 </main>
 
 <main id="list" hidden>
@@ -198,12 +240,6 @@ dialog footer { position: sticky; bottom: 0; background: var(--raised); display:
   <footer><button data-close>Cancel</button></footer>
 </dialog>
 
-<dialog id="lists" aria-labelledby="listsTitle">
-  <header><h2 id="listsTitle">Saved playlists</h2><p>Playlists you download are kept here. Removing one doesn't delete its songs.</p></header>
-  <ul id="saved" class="options"></ul>
-  <footer><button data-close>Close</button><button class="update primary">Get new songs</button></footer>
-</dialog>
-
 <dialog id="settings" aria-labelledby="settingsTitle">
   <header><h2 id="settingsTitle">Settings</h2></header>
   <label class="field"><span>Appearance</span>
@@ -240,6 +276,7 @@ let api, settings = {}, home = "", generation = 0, rev = 0, filter = "all";
 let playlists = [], tracks = [], state = {}, rows = {}, picked = new Set(), batch = new Set(), info = {}, dismissed = "", stopping = false, later = false, finished = false, words = [];
 
 const TICK = '<svg viewBox="0 0 15 15" aria-hidden="true"><path d="m2.5 8 3.5 3.5 6.5-8"/></svg>';
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg>';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fold = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); // "beyonce" finds Beyoncé
 const clock = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}` : "";
@@ -379,15 +416,19 @@ function showAccount(r) {
 function showPlaylists(lists) {
   if (JSON.stringify(lists) === JSON.stringify(playlists)) return;
   playlists = lists;
-  $("listsBtn").hidden = document.querySelector("#empty .update").hidden = !lists.length;
-  if (!lists.length) $("lists").close();
+  $("shelf").hidden = !lists.length;
   $("saved").replaceChildren(...lists.map(p => {
-    const li = el("li"), name = el("div", "clip", p.name), open = el("button", "", "Open"), remove = el("button", "plain", "Remove");
-    name.title = p.name;
+    const li = el("li"), open = el("button", "tile"), remove = el("button", "remove", "Remove");
+    const art = el(p.cover ? "img" : "div", "art");
+    if (p.cover) { art.alt = ""; art.src = p.cover; } else art.innerHTML = NOTE;
+    const name = el("b", "clip", p.name); name.title = p.name;
+    open.append(art, name);
     open.setAttribute("aria-label", `Open ${p.name}`); remove.setAttribute("aria-label", `Remove ${p.name}`);
-    open.onclick = () => { $("lists").close(); load(p.link); };
+    remove.title = "Stops checking it for new songs. Your files stay.";
+    open.disabled = info.loading || info.running;
+    open.onclick = () => load(p.link);
     remove.onclick = () => api.forget(p.link);
-    li.append(name, remove, open);
+    li.append(open, remove);
     return li;
   }));
 }
@@ -407,7 +448,7 @@ async function tick() {
   info = { ...r, skipped };
   showPlaylists(r.playlists);
   $("open").disabled = r.running && !r.loading;
-  for (const b of [$("refresh"), $("query"), $("file"), $("listsBtn"), ...document.querySelectorAll(".update")]) b.disabled = r.loading || r.running;
+  for (const b of [$("refresh"), $("query"), $("file"), $("home"), ...document.querySelectorAll(".update, .tile")]) b.disabled = r.loading || r.running;
   for (const id of ["format", "source", "folder", "quality", "parallel", "accelerate", "lyrics", "lrc_files", "apple_music", "cookiePick", "cookieClear"]) $(id).disabled = !!r.running;
   $("parallel").disabled ||= settings.accelerate && !settings.cookies;
   const news = r.update_step || `Version ${r.update} is available.`;
@@ -425,12 +466,13 @@ async function tick() {
     generation = r.generation; rev = 0; finished = false; filter = "all"; words = []; $("find").value = ""; tracks = c.tracks; state = r.changes; batch.clear();
     picked = new Set(c.kind === "search" ? [] : tracks.map(t => t.id).filter(id => !c.skip.includes(id)));
     $("name").textContent = $("name").title = c.name;
-    $("cover").hidden = !c.cover || c.kind === "search"; if (c.cover) $("cover").src = c.cover;
-    $("empty").hidden = true; $("list").hidden = false; $("query").value = ""; $("open").className = "";
+    $("cover").hidden = !c.cover || c.kind === "search"; if (c.cover) $("cover").src = $("glow").src = c.cover;
+    $("glow").hidden = $("cover").hidden;
+    $("empty").hidden = $("scene").hidden = true; $("list").hidden = $("home").hidden = false; $("query").value = ""; $("open").className = "";
     buildRows(); $("rows").scrollTop = 0;
   } else if (r.generation !== generation) { // cleared
     generation = r.generation; rev = 0; tracks = []; state = {}; rows = {}; picked.clear(); batch.clear();
-    $("empty").hidden = false; $("list").hidden = true; $("open").className = "primary"; $("query").focus();
+    $("empty").hidden = $("scene").hidden = false; $("list").hidden = $("home").hidden = $("glow").hidden = true; $("open").className = "primary"; $("query").focus();
   } else if (tracks.length) Object.assign(state, r.changes);
   if (was && !r.running) finished = true;
 
@@ -449,6 +491,9 @@ async function loop() {
   try { await tick(); } catch (e) { console.error(e); }
   setTimeout(loop, 250);
 }
+
+async function show(answer) { settings = await answer; showSettings(); if (tracks.length) summary(); }
+const save = values => show(api.update(values));
 
 function load(text) { if (text.trim()) { dismissed = ""; api.open(text.trim()); } }
 
@@ -493,17 +538,16 @@ function wire() {
   $("all").onchange = () => { selectable().forEach(id => $("all").checked ? picked.add(id) : picked.delete(id)); tracks.forEach(t => paint(t.id)); summary(); };
   document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; summary(); });
   document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
-  const save = async p => { settings = await p; showSettings(); if (tracks.length) summary(); };
-  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save(api.update({ [k]: $(k).value }));
-  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp", "accelerate"]) $(k).onchange = () => save(api.update({ [k]: $(k).checked }));
+  $("home").onclick = () => api.clear();
+  for (const k of ["format", "source", "quality", "parallel", "theme"]) $(k).onchange = () => save({ [k]: $(k).value });
+  for (const k of ["lyrics", "lrc_files", "apple_music", "update_ytdlp", "accelerate"]) $(k).onchange = () => save({ [k]: $(k).checked });
   const keep = $("update_ytdlp"), change = keep.onchange;
   keep.onchange = () => { if (keep.checked) change(); else { keep.checked = true; $("sure").showModal(); } };
   $("turnOff").onclick = () => { $("sure").close(); keep.checked = false; change(); };
-  $("folder").onclick = () => save(api.pick_folder());
-  $("cookiePick").onclick = () => save(api.pick_cookies());
-  $("cookieClear").onclick = () => save(api.update({ cookies: "" }));
-  $("listsBtn").onclick = () => $("lists").showModal();
-  document.querySelectorAll(".update").forEach(b => b.onclick = () => { $("lists").close(); dismissed = ""; api.update_all(); });
+  $("folder").onclick = () => show(api.pick_folder());
+  $("cookiePick").onclick = () => show(api.pick_cookies());
+  $("cookieClear").onclick = () => save({ cookies: "" });
+  document.querySelectorAll(".update").forEach(b => b.onclick = () => { dismissed = ""; api.update_all(); });
   $("settingsBtn").onclick = () => $("settings").showModal();
 }
 

@@ -54,7 +54,7 @@ class Api:
                    "account": account.logged_in(), "login": self._login, "login_error": self._login_error,
                    "ask_login": self._ask is not None and not account.logged_in(),
                    "running": self._updating, "notice": self._report,
-                   "playlists": [{"link": link, "name": p["name"]} for link, p in self._playlists.items()]}
+                   "playlists": [{"link": link, "name": p["name"], "cover": p.get("cover", "")} for link, p in self._playlists.items()]}
         if e:
             out |= {"running": self._updating or e.running, "notice": self._report or e.notice, "folder": str(e.folder),
                     "rev": e.rev, "changes": e.changes(-1 if new else rev)}
@@ -170,7 +170,8 @@ class Api:
         # Taking a few songs from a long playlist isn't asking for the rest of it.
         if e.collection.link and len(left_out) <= len(e.states) / 2:
             self._playlists[e.collection.link] = {"name": e.collection.name, "folder": e.settings.folder,
-                                                  "format": e.settings.format, "skip": left_out, "seen": list(e.states)}
+                                                  "format": e.settings.format, "skip": left_out, "seen": list(e.states),
+                                                  "cover": e.collection.cover}
             self._save_playlists()
 
     def _save_playlists(self) -> None:
@@ -187,6 +188,8 @@ class Api:
     def _open_saved(self, link: str, p: dict, cancel: threading.Event) -> tuple[Engine | None, Exception | None, list[str]]:
         """A saved playlist, why it can't be read, and the songs still to get."""
         engine, error = self._read(link, cancel, replace(self._settings, folder=p["folder"], format=p["format"]), p["name"])
+        if engine and engine.collection.cover:  # they change, and lists saved before 1.90 have none
+            p["cover"] = engine.collection.cover
         return engine, error, [i for i, s in engine.states.items() if s.status != "saved" and i not in p["skip"]] if engine else []
 
     def _check_playlists(self) -> None:
@@ -471,7 +474,7 @@ def run() -> None:
         threading.Thread(target=job, daemon=True).start()
     html = (resources("spotify_downloader") / "ui" / "index.html").read_text("utf-8")
     api._window = webview.create_window("Media Downloader", html=html, js_api=api,
-                                        width=900, height=720, min_size=(620, 440))
+                                        width=980, height=760, min_size=(620, 440))
     api._window.events.closing += api._closing
     if sys.platform == "win32":  # the title bar has to be there first
         api._window.events.shown += lambda: show_theme(api._settings.theme)

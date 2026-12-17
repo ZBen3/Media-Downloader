@@ -51,7 +51,7 @@ If the app offered the login because a playlist was cut short, the full one then
 loads by itself.
 
 Playlists you download are remembered. When you've added songs to them, click
-**Get new songs** on the start screen or under **Playlists**.
+**Get new songs** on the start screen.
 
 If a song says **No sure match**, click **Choose…** to listen to the options
 and pick one.

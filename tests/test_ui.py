@@ -74,10 +74,9 @@ def test_a_list_file_can_be_opened_at_any_time(page):
     assert page["file_button"]
 
 
-def test_saved_playlists_window(page):
-    p = page["playlists"]
-    assert "Road Trip" in p["shown"] and p["focused_inside"]
-    assert p["updated"] == 1 and p["closed"]
+def test_saved_playlists_are_on_the_start_screen(page):
+    assert page["playlists"] == {"shown": "Road TripRemove", "updated": 1, "opened": ["a"], "after_remove": True}
+    assert page["home"] == [False, True, "query"]
 
 
 def test_left_out_songs_start_unticked(page):
@@ -89,8 +88,8 @@ def test_abort_button_stands_out_while_downloading(page):
 
 
 def test_dark_and_light_can_be_chosen(page):
-    assert page["dark"] == {"page": "rgb(21, 24, 22)", "title_bar": "NSAppearanceNameDarkAqua" if MAC else True}
-    assert page["light"] == {"page": "rgb(247, 248, 247)", "title_bar": "NSAppearanceNameAqua" if MAC else False}
+    assert page["dark"] == {"page": "rgb(11, 23, 36)", "title_bar": "NSAppearanceNameDarkAqua" if MAC else True}
+    assert page["light"] == {"page": "rgb(243, 248, 252)", "title_bar": "NSAppearanceNameAqua" if MAC else False}
 
 
 def test_version_is_shown_in_settings(page):
